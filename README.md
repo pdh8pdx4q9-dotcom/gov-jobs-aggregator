@@ -16,6 +16,7 @@
 - ⚡ **แสดงสถานะ** — เปิดรับ / ใกล้หมดเขต / ปิดรับแล้ว
 - ★ **Wishlist** — บันทึกตำแหน่งที่สนใจ (localStorage)
 - 🌐 **แหล่งสมัคร** — ลิงค์เว็บไซต์ทางการพร้อมเคล็ดลับ
+- 🔔 **แจ้งเตือนอีเมล** — ลงทะเบียนรับแจ้งเตือนตำแหน่งใหม่ (UI placeholder)
 - 📱 **Responsive** — ใช้งานได้ทุกขนาดหน้าจอ
 
 ---
@@ -69,6 +70,16 @@ npm run deploy
 - Built: StatusBadge (open/soon/closed), category pills, region filter
 - Deployed: GitHub Pages
 - Status: ✅ Phase 1 complete
+
+### Session 2 — 2026-05-16
+- Expanded: 20 → 50 job listings (all 7 categories, all regions, 1,000+ อัตราว่าง)
+- Added: `/notify` page — Email Notification subscribe UI
+  - Email validation, category multi-select, region picker, frequency toggle (daily/weekly/instant)
+  - Success confirmation with settings summary
+- Updated: Home Hero — total jobs count + total vacancy slots stat
+- Header: added 🔔 แจ้งเตือน nav link
+- Deployed: GitHub Pages
+- Status: ✅ Phase 2 complete
 
 ---
 

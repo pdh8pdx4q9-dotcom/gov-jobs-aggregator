@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import JobDetail from './pages/JobDetail'
 import Favorites from './pages/Favorites'
 import Sources from './pages/Sources'
+import Notify from './pages/Notify'
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
             <Route path="/job/:id" element={<JobDetail />} />
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/sources" element={<Sources />} />
+            <Route path="/notify" element={<Notify />} />
           </Routes>
         </main>
         <Footer />

@@ -54,9 +54,11 @@ export default function Home() {
           🏛️ รวมงานราชการไทย
         </h1>
         <p className="text-gray-500 text-sm">ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ</p>
-        <div className="flex justify-center gap-4 mt-3 text-xs text-gray-400">
+        <div className="flex justify-center flex-wrap gap-4 mt-3 text-xs text-gray-400">
           <span>🟢 {openCount} ตำแหน่งเปิดรับ</span>
-          <span>📅 อัปเดต 2026-05-15</span>
+          <span>📋 รวม {JOBS.length} ตำแหน่ง</span>
+          <span>👥 {JOBS.reduce((s, j) => s + j.positions, 0).toLocaleString()} อัตราว่าง</span>
+          <span>📅 อัปเดต 2026-05-16</span>
         </div>
       </div>
 

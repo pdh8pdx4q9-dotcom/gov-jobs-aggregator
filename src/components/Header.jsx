@@ -30,6 +30,7 @@ export default function Header() {
           {navLink('/', 'งานทั้งหมด')}
           {navLink('/favorites', '★ Wishlist')}
           {navLink('/sources', 'แหล่งสมัคร')}
+          {navLink('/notify', '🔔 แจ้งเตือน')}
         </nav>
       </div>
     </header>
