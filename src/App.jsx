@@ -1,0 +1,26 @@
+import { HashRouter, Routes, Route } from 'react-router-dom'
+import Header from './components/Header'
+import Footer from './components/Footer'
+import Home from './pages/Home'
+import JobDetail from './pages/JobDetail'
+import Favorites from './pages/Favorites'
+import Sources from './pages/Sources'
+
+export default function App() {
+  return (
+    <HashRouter>
+      <div className="min-h-screen flex flex-col bg-gray-50">
+        <Header />
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/job/:id" element={<JobDetail />} />
+            <Route path="/favorites" element={<Favorites />} />
+            <Route path="/sources" element={<Sources />} />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </HashRouter>
+  )
+}
