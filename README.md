@@ -89,6 +89,12 @@ npm run deploy     # build + push to GitHub Pages
 - Phase 6: Footer already standard-compliant (QR, name, coffee note, address)
 - Status: ✅ Phase 3–6 complete
 
+### Session 4 — 2026-05-18
+- Color polish: Hero section ใส่ gradient Thai blue + blob decorations + stat pills
+- JobCard: colored left border แยกตาม category (blue=ราชการส่วนกลาง, green=ท้องถิ่น, purple=รัฐวิสาหกิจ, amber=การศึกษา, rose=สาธารณสุข, slate=ตำรวจ/ทหาร, indigo=ตุลาการ)
+- Ad placeholder: 2 จุด — top banner (dashed gray) + mid-page banner (amber) หลังการ์ดที่ 9
+- Status: ✅ Session 4 complete
+
 ## All Phases Complete ✅
 
 ---

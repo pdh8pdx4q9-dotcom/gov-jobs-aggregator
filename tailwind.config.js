@@ -11,7 +11,8 @@ export default {
           blue: '#003f87',
           red: '#a51931',
           gold: '#f5a623',
-        }
+        },
+        'thai-gold': '#f5a623',
       }
     },
   },
