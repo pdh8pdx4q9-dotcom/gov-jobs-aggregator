@@ -47,7 +47,7 @@ export default function Home() {
   const openCount = JOBS.filter(j => getStatus(j.deadline) !== 'closed').length
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6">
+    <div className="max-w-6xl mx-auto px-4 py-6 page-in">
       {/* Hero */}
       <div className="text-center mb-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">

@@ -1,18 +1,27 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useFavorites } from '../hooks/useFavorites'
 
 export default function Header() {
   const { pathname } = useLocation()
+  const { favorites } = useFavorites()
+  const favCount = favorites.size
 
-  const navLink = (to, label) => (
+  const navLink = (to, label, badge = null) => (
     <Link
       to={to}
-      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+      className={`relative px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
         pathname === to
           ? 'bg-thai-blue text-white'
           : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
       }`}
     >
       {label}
+      {badge !== null && badge > 0 && (
+        <span className="absolute -top-1.5 -right-1 bg-thai-red text-white text-[10px] font-bold
+          min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center leading-none">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
     </Link>
   )
 
@@ -26,9 +35,9 @@ export default function Header() {
             <span className="text-thai-red text-base font-bold">ไทย</span>
           </div>
         </Link>
-        <nav className="flex items-center gap-1">
+        <nav className="flex items-center gap-1 overflow-x-auto">
           {navLink('/', 'งานทั้งหมด')}
-          {navLink('/favorites', '★ Wishlist')}
+          {navLink('/favorites', '★ Wishlist', favCount)}
           {navLink('/sources', 'แหล่งสมัคร')}
           {navLink('/notify', '🔔 แจ้งเตือน')}
         </nav>

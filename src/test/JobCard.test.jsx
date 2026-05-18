@@ -1,0 +1,125 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import JobCard from '../components/JobCard'
+
+const mockJob = {
+  id: 1,
+  title: 'นักวิเคราะห์นโยบายและแผน',
+  department: 'สำนักงบประมาณ',
+  ministry: 'สำนักนายกรัฐมนตรี',
+  category: 'central',
+  region: 'national',
+  location: 'กรุงเทพมหานคร',
+  salary: '15,000 - 16,500 บาท',
+  positions: 5,
+  deadline: '2026-06-15',
+  posted: '2026-05-01',
+  requirements: 'ปริญญาตรีหรือสูงกว่า ทุกสาขา',
+  education: 'ปริญญาตรี',
+  type: 'ข้าราชการ',
+  source: 'ก.พ.',
+  url: 'https://job.ocsc.go.th/',
+  tags: ['วิเคราะห์', 'วางแผน'],
+  hot: false,
+}
+
+const renderCard = (props = {}) =>
+  render(
+    <MemoryRouter>
+      <JobCard job={mockJob} isFav={false} onToggleFav={vi.fn()} {...props} />
+    </MemoryRouter>
+  )
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-05-18'))
+})
+afterEach(() => vi.useRealTimers())
+
+describe('JobCard', () => {
+  it('renders job title', () => {
+    renderCard()
+    expect(screen.getByText('นักวิเคราะห์นโยบายและแผน')).toBeInTheDocument()
+  })
+
+  it('renders department', () => {
+    renderCard()
+    expect(screen.getByText('สำนักงบประมาณ')).toBeInTheDocument()
+  })
+
+  it('renders location', () => {
+    renderCard()
+    expect(screen.getByText('กรุงเทพมหานคร')).toBeInTheDocument()
+  })
+
+  it('renders salary', () => {
+    renderCard()
+    expect(screen.getByText('15,000 - 16,500 บาท')).toBeInTheDocument()
+  })
+
+  it('renders position count', () => {
+    renderCard()
+    expect(screen.getByText(/5 อัตรา/)).toBeInTheDocument()
+  })
+
+  it('renders education requirement', () => {
+    renderCard()
+    expect(screen.getByText('ปริญญาตรี')).toBeInTheDocument()
+  })
+
+  it('shows open status for deadline > 7 days', () => {
+    renderCard()
+    expect(screen.getByText(/เปิดรับ/)).toBeInTheDocument()
+  })
+
+  it('shows soon status for deadline within 7 days', () => {
+    const soonJob = { ...mockJob, deadline: '2026-05-23' }
+    render(
+      <MemoryRouter>
+        <JobCard job={soonJob} isFav={false} onToggleFav={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(screen.getByText(/เหลือ/)).toBeInTheDocument()
+  })
+
+  it('shows closed status for past deadline', () => {
+    const closedJob = { ...mockJob, deadline: '2026-04-01' }
+    render(
+      <MemoryRouter>
+        <JobCard job={closedJob} isFav={false} onToggleFav={vi.fn()} />
+      </MemoryRouter>
+    )
+    expect(screen.getByText('ปิดรับแล้ว')).toBeInTheDocument()
+  })
+
+  it('shows 🔥 Hot badge when job.hot=true', () => {
+    renderCard({ job: { ...mockJob, hot: true } })
+    expect(screen.getByText(/Hot/)).toBeInTheDocument()
+  })
+
+  it('does not show Hot badge when job.hot=false', () => {
+    renderCard()
+    expect(screen.queryByText(/Hot/)).not.toBeInTheDocument()
+  })
+
+  it('shows ★ when isFav=true', () => {
+    renderCard({ isFav: true })
+    const btn = screen.getByTitle('ลบจาก Wishlist')
+    expect(btn).toBeInTheDocument()
+    expect(btn).toHaveTextContent('★')
+  })
+
+  it('shows ☆ when isFav=false', () => {
+    renderCard({ isFav: false })
+    const btn = screen.getByTitle('เพิ่มใน Wishlist')
+    expect(btn).toBeInTheDocument()
+  })
+
+  it('calls onToggleFav with job id when starred', () => {
+    const onToggle = vi.fn()
+    renderCard({ onToggleFav: onToggle })
+    fireEvent.click(screen.getByTitle('เพิ่มใน Wishlist'))
+    expect(onToggle).toHaveBeenCalledWith(1)
+  })
+})

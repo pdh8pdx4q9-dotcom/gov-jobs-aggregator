@@ -57,7 +57,7 @@ export default function JobCard({ job, isFav, onToggleFav }) {
         </div>
         <button
           onClick={() => onToggleFav(job.id)}
-          className={`transition-colors text-lg leading-none ${
+          className={`transition-all text-lg leading-none active:scale-95 ${
             isFav ? 'text-yellow-400' : 'text-gray-200 hover:text-yellow-300 group-hover:text-gray-300'
           }`}
           title={isFav ? 'ลบจาก Wishlist' : 'เพิ่มใน Wishlist'}

@@ -33,16 +33,12 @@
 
 ```bash
 npm install
-npm run dev
+npm run dev        # localhost:5173
+npm test           # run 33 unit tests
+npm run deploy     # build + push to GitHub Pages
 ```
 
 เปิด http://localhost:5173
-
-## Deploy
-
-```bash
-npm run deploy
-```
 
 ---
 
@@ -80,6 +76,20 @@ npm run deploy
 - Header: added 🔔 แจ้งเตือน nav link
 - Deployed: GitHub Pages
 - Status: ✅ Phase 2 complete
+
+### Session 3 — 2026-05-18
+- Phase 4 QA: 33 unit tests (Vitest + @testing-library/react), all passing
+  - `jobs.test.js` — 17 cases: data integrity, getDaysLeft (fake timers), getStatus (open/soon/closed)
+  - `JobCard.test.jsx` — 14 cases: renders title/department/location/salary/positions, status badges, Hot badge, Wishlist star, toggle callback
+  - `useFavorites.test.jsx` — 7 cases: toggle add/remove, isFav, multi-item, localStorage persistence
+- Phase 5 UX/UI:
+  - Wishlist count badge on Header (red bubble)
+  - Page fade-in animation (`page-in`) on all pages
+  - `active:scale-95` tap feedback on JobCard star button
+- Phase 6: Footer already standard-compliant (QR, name, coffee note, address)
+- Status: ✅ Phase 3–6 complete
+
+## All Phases Complete ✅
 
 ---
 

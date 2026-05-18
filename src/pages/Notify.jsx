@@ -69,7 +69,7 @@ export default function Notify() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-2xl mx-auto px-4 py-8 page-in">
       {/* Hero */}
       <div className="text-center mb-8">
         <div className="text-5xl mb-3">🔔</div>
