@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { JOBS, CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
+import { useJobs } from '../hooks/useJobs'
 import JobCard from '../components/JobCard'
 
 const SORT_OPTIONS = [
@@ -17,32 +18,9 @@ export default function Home() {
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
 
-  const filtered = useMemo(() => {
-    let jobs = [...JOBS]
+  const { jobs: apiJobs, loading, error, fromApi } = useJobs({ search, category, region, sort })
 
-    if (!showClosed) jobs = jobs.filter(j => getStatus(j.deadline) !== 'closed')
-    if (category !== 'all') jobs = jobs.filter(j => j.category === category)
-    if (region !== 'all') jobs = jobs.filter(j => j.region === region || j.region === 'national')
-
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      jobs = jobs.filter(j =>
-        j.title.toLowerCase().includes(q) ||
-        j.department.toLowerCase().includes(q) ||
-        j.ministry.toLowerCase().includes(q) ||
-        j.tags.some(t => t.includes(q))
-      )
-    }
-
-    jobs.sort((a, b) => {
-      if (sort === 'deadline') return new Date(a.deadline) - new Date(b.deadline)
-      if (sort === 'newest') return new Date(b.posted) - new Date(a.posted)
-      if (sort === 'positions') return b.positions - a.positions
-      return 0
-    })
-
-    return jobs
-  }, [search, category, region, sort, showClosed])
+  const filtered = (showClosed ? apiJobs : apiJobs.filter(j => getStatus(j.deadline) !== 'closed'))
 
   const openCount = JOBS.filter(j => getStatus(j.deadline) !== 'closed').length
 
@@ -146,11 +124,20 @@ export default function Home() {
           แสดงที่ปิดรับแล้ว
         </label>
 
-        <span className="ml-auto text-xs text-gray-400">{filtered.length} ตำแหน่ง</span>
+        <span className="ml-auto flex items-center gap-2 text-xs text-gray-400">
+          {loading ? '⏳ กำลังโหลด...' : `${filtered.length} ตำแหน่ง`}
+          {fromApi && !loading && <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">🗄️ DB</span>}
+          {error && <span className="text-amber-500 text-[10px]" title={error}>⚠️ Offline</span>}
+        </span>
       </div>
 
       {/* Job grid */}
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-20 text-gray-400">
+          <div className="text-4xl mb-3 animate-pulse">🔍</div>
+          <p>กำลังโหลดข้อมูลจากฐานข้อมูล...</p>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <div className="text-5xl mb-3">🔍</div>
           <p className="text-lg">ไม่พบตำแหน่งที่ตรงกับเงื่อนไข</p>
@@ -201,3 +188,4 @@ export default function Home() {
     </div>
   )
 }
+

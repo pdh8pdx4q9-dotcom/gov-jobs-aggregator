@@ -95,6 +95,14 @@ npm run deploy     # build + push to GitHub Pages
 - Ad placeholder: 2 จุด — top banner (dashed gray) + mid-page banner (amber) หลังการ์ดที่ 9
 - Status: ✅ Session 4 complete
 
+### Session 5 — 2026-05-18 (Phase 5: PostgreSQL Backend)
+- Backend: Express API server (`server/`) + PostgreSQL schema (`server/schema.sql`)
+- Seed: 50 job listings migrated from mock data → PostgreSQL via `server/seed.js`
+- API: `GET /api/jobs` with search, category, region, sort query params
+- Frontend: fetch จาก `/api/jobs` แทน import mock data โดยตรง
+- Dev: `.env` สำหรับ DB credentials (ไม่ commit)
+- Status: ✅ Phase 5 complete
+
 ## All Phases Complete ✅
 
 ---
