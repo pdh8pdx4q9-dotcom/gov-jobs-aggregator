@@ -22,7 +22,7 @@ function renderJobDetail(path = '/job/999') {
 
 describe('JobDetail', () => {
   beforeEach(() => {
-    global.AbortSignal.timeout = vi.fn(() => undefined)
+    globalThis.AbortSignal.timeout = vi.fn(() => undefined)
   })
 
   afterEach(() => {
@@ -30,7 +30,7 @@ describe('JobDetail', () => {
   })
 
   it('renders apply link from API job detail', async () => {
-    global.fetch = vi.fn((url) => {
+    globalThis.fetch = vi.fn((url) => {
       if (url.includes('/api/jobs/999')) {
         return Promise.resolve({
           ok: true,
@@ -106,7 +106,7 @@ describe('JobDetail', () => {
   })
 
   it('falls back to offline mock data when API fails', async () => {
-    global.fetch = vi.fn(() => Promise.reject(new Error('offline')))
+    globalThis.fetch = vi.fn(() => Promise.reject(new Error('offline')))
 
     renderJobDetail('/job/1')
 
@@ -119,7 +119,7 @@ describe('JobDetail', () => {
   })
 
   it('falls back to matched source URL when API returns an unsafe direct URL', async () => {
-    global.fetch = vi.fn((url) => {
+    globalThis.fetch = vi.fn((url) => {
       if (url.includes('/api/jobs/999')) {
         return Promise.resolve({
           ok: true,

@@ -40,6 +40,7 @@ export default function Header() {
           {navLink('/favorites', '★ Wishlist', favCount)}
           {navLink('/sources', 'แหล่งสมัคร')}
           {navLink('/notify', '🔔 แจ้งเตือน')}
+          {navLink('/admin/ads', 'Ads')}
         </nav>
       </div>
     </header>

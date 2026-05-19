@@ -15,16 +15,7 @@ export function useJobs(
   useEffect(() => {
     let cancelled = false
 
-    if (!enabled) {
-      setJobs([])
-      setStats(getMockStats())
-      setLoading(false)
-      setError(null)
-      setFromApi(false)
-      return () => {
-        cancelled = true
-      }
-    }
+    if (!enabled) return undefined
 
     setLoading(true)
 
@@ -57,6 +48,16 @@ export function useJobs(
 
     return () => { cancelled = true }
   }, [search, category, region, sort, enabled])
+
+  if (!enabled) {
+    return {
+      jobs: [],
+      stats: getMockStats(),
+      loading: false,
+      error: null,
+      fromApi: false,
+    }
+  }
 
   return { jobs, stats, loading, error, fromApi }
 }

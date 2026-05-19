@@ -4,6 +4,7 @@ import { useFavorites } from '../hooks/useFavorites'
 import { useJob } from '../hooks/useJob'
 import { useJobs } from '../hooks/useJobs'
 import { getApplyUrl } from '../utils/jobLinks'
+import SEOHead from '../components/SEOHead'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -45,6 +46,7 @@ export default function JobDetail() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6">
+      <SEOHead job={job} />
       <button
         onClick={() => navigate(-1)}
         className="text-sm text-gray-400 hover:text-gray-600 mb-4 flex items-center gap-1"

@@ -20,6 +20,7 @@ export function normalizeJob(job) {
 }
 
 export function useJob(id) {
+  const hasId = Boolean(id)
   const [job, setJob] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -28,16 +29,9 @@ export function useJob(id) {
   useEffect(() => {
     let cancelled = false
 
+    if (!hasId) return undefined
+
     const fallbackJob = normalizeJob(JOBS.find(item => item.id === Number(id)))
-
-    if (!id) {
-      setJob(null)
-      setError('ไม่พบรหัสตำแหน่ง')
-      setLoading(false)
-      setFromApi(false)
-      return
-    }
-
     setLoading(true)
 
     fetch(`${API_BASE}/api/jobs/${id}`, { signal: AbortSignal.timeout(3000) })
@@ -65,7 +59,16 @@ export function useJob(id) {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [hasId, id])
+
+  if (!hasId) {
+    return {
+      job: null,
+      loading: false,
+      error: 'ไม่พบรหัสตำแหน่ง',
+      fromApi: false,
+    }
+  }
 
   return { job, loading, error, fromApi }
 }

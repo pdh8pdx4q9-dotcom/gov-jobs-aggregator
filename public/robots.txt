@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://upthawatchai.github.io/gov-jobs-aggregator/sitemap.xml

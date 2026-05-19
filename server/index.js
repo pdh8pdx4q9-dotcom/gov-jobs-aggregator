@@ -84,7 +84,7 @@ app.get('/api/jobs/:id', async (req, res) => {
     const { rows } = await pool.query('SELECT * FROM jobs WHERE id = $1', [req.params.id])
     if (!rows.length) return res.status(404).json({ error: 'Not found' })
     res.json(withCanonicalApplyUrl(rows[0]))
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Database error' })
   }
 })

@@ -1,15 +1,18 @@
 import { HashRouter, Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
 import Footer from './components/Footer'
+import SEOHead from './components/SEOHead'
 import Home from './pages/Home'
 import JobDetail from './pages/JobDetail'
 import Favorites from './pages/Favorites'
 import Sources from './pages/Sources'
 import Notify from './pages/Notify'
+import AdminAds from './pages/AdminAds'
 
 export default function App() {
   return (
     <HashRouter>
+      <SEOHead />
       <div className="min-h-screen flex flex-col bg-gray-50">
         <Header />
         <main className="flex-1">
@@ -19,6 +22,7 @@ export default function App() {
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/sources" element={<Sources />} />
             <Route path="/notify" element={<Notify />} />
+            <Route path="/admin/ads" element={<AdminAds />} />
           </Routes>
         </main>
         <Footer />
