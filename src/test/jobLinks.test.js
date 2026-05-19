@@ -1,6 +1,10 @@
+import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { SOURCES } from '../data/jobs'
 import { getApplyUrl, sanitizeExternalUrl } from '../utils/jobLinks'
+
+const require = createRequire(import.meta.url)
+const { resolveCanonicalApplyUrl } = require('../../server/jobLinks')
 
 describe('jobLinks', () => {
   it('accepts only http and https URLs', () => {
@@ -20,5 +24,39 @@ describe('jobLinks', () => {
       url: 'https://landing.example.go.th',
       source: 'ก.พ.',
     }, SOURCES)).toBe('https://apply.example.go.th/job/123')
+  })
+
+  it('resolves canonical apply URL strategy on the server', () => {
+    expect(resolveCanonicalApplyUrl({
+      apply_url: 'https://apply.example.go.th/job/123',
+      url: 'https://landing.example.go.th',
+      source: 'ก.พ.',
+    })).toEqual({
+      url: 'https://apply.example.go.th/job/123',
+      strategy: 'apply_url',
+    })
+
+    expect(resolveCanonicalApplyUrl({
+      url: 'https://landing.example.go.th/job/123',
+      source: 'ก.พ.',
+    })).toEqual({
+      url: 'https://landing.example.go.th/job/123',
+      strategy: 'url',
+    })
+
+    expect(resolveCanonicalApplyUrl({
+      source: 'ก.พ.',
+      url: 'javascript:alert(1)',
+    })).toEqual({
+      url: 'https://job.ocsc.go.th/',
+      strategy: 'official_source',
+    })
+
+    expect(resolveCanonicalApplyUrl({
+      source: 'Unknown source',
+    })).toEqual({
+      url: '',
+      strategy: 'missing',
+    })
   })
 })

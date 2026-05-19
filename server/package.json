@@ -5,7 +5,13 @@
   "scripts": {
     "start": "node index.js",
     "seed": "node seed.js",
-    "dev": "node index.js"
+    "dev": "node index.js",
+    "audit:apply": "node audit-apply-urls.js",
+    "audit:apply:strict": "node audit-apply-urls.js --fail-on-fallback",
+    "audit:apply:seed": "node audit-apply-urls.js --seed",
+    "audit:apply:seed:strict": "node audit-apply-urls.js --seed --fail-on-fallback",
+    "audit:apply:json": "node audit-apply-urls.js --json",
+    "audit:apply:seed:json": "node audit-apply-urls.js --seed --json"
   },
   "dependencies": {
     "cors": "^2.8.5",

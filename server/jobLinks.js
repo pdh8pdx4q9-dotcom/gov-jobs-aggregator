@@ -67,12 +67,39 @@ function getOfficialApplyUrl(job = {}) {
   return sanitizeExternalUrl(matched && matched.url)
 }
 
+function resolveCanonicalApplyUrl(job = {}) {
+  const canonicalApplyUrl = sanitizeExternalUrl(job.apply_url)
+  if (canonicalApplyUrl) {
+    return {
+      url: canonicalApplyUrl,
+      strategy: 'apply_url',
+    }
+  }
+
+  const directUrl = sanitizeExternalUrl(job.url)
+  if (directUrl) {
+    return {
+      url: directUrl,
+      strategy: 'url',
+    }
+  }
+
+  const officialSourceUrl = getOfficialApplyUrl(job)
+  if (officialSourceUrl) {
+    return {
+      url: officialSourceUrl,
+      strategy: 'official_source',
+    }
+  }
+
+  return {
+    url: '',
+    strategy: 'missing',
+  }
+}
+
 function getCanonicalApplyUrl(job = {}) {
-  return (
-    sanitizeExternalUrl(job.apply_url) ||
-    sanitizeExternalUrl(job.url) ||
-    getOfficialApplyUrl(job)
-  )
+  return resolveCanonicalApplyUrl(job).url
 }
 
 function withCanonicalApplyUrl(job = {}) {
@@ -84,6 +111,7 @@ function withCanonicalApplyUrl(job = {}) {
 
 module.exports = {
   getCanonicalApplyUrl,
+  resolveCanonicalApplyUrl,
   sanitizeExternalUrl,
   withCanonicalApplyUrl,
 }
