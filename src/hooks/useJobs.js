@@ -1,16 +1,31 @@
 import { useState, useEffect } from 'react'
-import { JOBS } from '../data/jobs'
+import { JOBS, getStatus } from '../data/jobs'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
-export function useJobs({ search = '', category = 'all', region = 'all', sort = 'deadline' } = {}) {
+export function useJobs(
+  { search = '', category = 'all', region = 'all', sort = 'deadline', enabled = true } = {}
+) {
   const [jobs, setJobs] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [stats, setStats] = useState(getMockStats())
+  const [loading, setLoading] = useState(Boolean(enabled))
   const [error, setError] = useState(null)
   const [fromApi, setFromApi] = useState(false)
 
   useEffect(() => {
     let cancelled = false
+
+    if (!enabled) {
+      setJobs([])
+      setStats(getMockStats())
+      setLoading(false)
+      setError(null)
+      setFromApi(false)
+      return () => {
+        cancelled = true
+      }
+    }
+
     setLoading(true)
 
     const params = new URLSearchParams({ q: search, category, region, sort })
@@ -23,6 +38,7 @@ export function useJobs({ search = '', category = 'all', region = 'all', sort = 
       .then(data => {
         if (!cancelled) {
           setJobs(data.jobs)
+          setStats(normalizeStats(data.stats))
           setFromApi(true)
           setError(null)
           setLoading(false)
@@ -32,6 +48,7 @@ export function useJobs({ search = '', category = 'all', region = 'all', sort = 
         if (!cancelled) {
           // fallback: filter mock data client-side
           setJobs(filterMock({ search, category, region, sort }))
+          setStats(getMockStats())
           setFromApi(false)
           setError('ไม่สามารถเชื่อมต่อ API — ใช้ข้อมูล Offline')
           setLoading(false)
@@ -39,9 +56,9 @@ export function useJobs({ search = '', category = 'all', region = 'all', sort = 
       })
 
     return () => { cancelled = true }
-  }, [search, category, region, sort])
+  }, [search, category, region, sort, enabled])
 
-  return { jobs, loading, error, fromApi }
+  return { jobs, stats, loading, error, fromApi }
 }
 
 function filterMock({ search, category, region, sort }) {
@@ -64,4 +81,26 @@ function filterMock({ search, category, region, sort }) {
     return 0
   })
   return list
+}
+
+function getMockStats() {
+  return {
+    totalJobs: JOBS.length,
+    openJobs: JOBS.filter(job => getStatus(job.deadline) !== 'closed').length,
+    totalPositions: JOBS.reduce((sum, job) => sum + (Number(job.positions) || 0), 0),
+    latestUpdate: JOBS.reduce((latest, job) => {
+      const posted = job.posted || latest
+      return posted > latest ? posted : latest
+    }, '1970-01-01'),
+  }
+}
+
+function normalizeStats(stats = {}) {
+  const fallback = getMockStats()
+  return {
+    totalJobs: Number(stats.totalJobs ?? fallback.totalJobs),
+    openJobs: Number(stats.openJobs ?? fallback.openJobs),
+    totalPositions: Number(stats.totalPositions ?? fallback.totalPositions),
+    latestUpdate: stats.latestUpdate || fallback.latestUpdate,
+  }
 }

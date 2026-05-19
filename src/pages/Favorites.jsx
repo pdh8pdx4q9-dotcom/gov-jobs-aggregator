@@ -1,23 +1,41 @@
 import { Link } from 'react-router-dom'
-import { JOBS } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
+import { useJobs } from '../hooks/useJobs'
 import JobCard from '../components/JobCard'
 
 export default function Favorites() {
   const { favorites, isFav, toggle } = useFavorites()
-  const savedJobs = JOBS.filter(j => favorites.has(j.id))
+  const { jobs, loading, error, fromApi } = useJobs()
+  const savedJobs = jobs.filter(job => favorites.has(job.id))
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 page-in">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">★ Wishlist</h1>
-          <p className="text-gray-400 text-sm mt-1">{savedJobs.length} ตำแหน่งที่บันทึกไว้</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-400">
+            <p>{savedJobs.length} ตำแหน่งที่บันทึกไว้</p>
+            {fromApi && !loading && (
+              <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                🗄️ DB
+              </span>
+            )}
+            {error && !loading && (
+              <span className="text-[10px] text-amber-500" title={error}>
+                ⚠️ Offline
+              </span>
+            )}
+          </div>
         </div>
         <Link to="/" className="btn-secondary">← ค้นหาเพิ่ม</Link>
       </div>
 
-      {savedJobs.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-20 text-gray-400">
+          <div className="text-5xl mb-4 animate-pulse">★</div>
+          <p>กำลังโหลดรายการที่บันทึกไว้...</p>
+        </div>
+      ) : savedJobs.length === 0 ? (
         <div className="text-center py-20 text-gray-400">
           <div className="text-6xl mb-4">☆</div>
           <p className="text-xl font-medium mb-2">ยังไม่มีตำแหน่งใน Wishlist</p>

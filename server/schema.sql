@@ -20,10 +20,13 @@ CREATE TABLE IF NOT EXISTS jobs (
   type         TEXT,
   source       TEXT,
   url          TEXT,
+  apply_url    TEXT,
   tags         TEXT[],
   hot          BOOLEAN     DEFAULT FALSE,
   created_at   TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS apply_url TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_jobs_category ON jobs(category);
 CREATE INDEX IF NOT EXISTS idx_jobs_region   ON jobs(region);

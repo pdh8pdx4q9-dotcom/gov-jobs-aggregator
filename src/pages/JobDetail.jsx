@@ -1,18 +1,37 @@
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { JOBS, CATEGORIES, getDaysLeft, getStatus } from '../data/jobs'
+import { CATEGORIES, SOURCES, getDaysLeft, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
+import { useJob } from '../hooks/useJob'
+import { useJobs } from '../hooks/useJobs'
+import { getApplyUrl } from '../utils/jobLinks'
 
 export default function JobDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { isFav, toggle } = useFavorites()
-  const job = JOBS.find(j => j.id === Number(id))
+  const { job, loading, error, fromApi } = useJob(id)
+  const {
+    jobs: categoryJobs,
+    loading: relatedLoading,
+    fromApi: relatedFromApi,
+    error: relatedError,
+  } = useJobs({ category: job?.category ?? 'all', enabled: Boolean(job?.category) })
+
+  if (loading) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center text-gray-500">
+        <div className="text-5xl mb-4 animate-pulse">📄</div>
+        <p>กำลังโหลดรายละเอียดตำแหน่ง...</p>
+      </div>
+    )
+  }
 
   if (!job) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="text-5xl mb-4">🔍</div>
-        <p className="text-gray-500 mb-4">ไม่พบตำแหน่งนี้</p>
+        <p className="text-gray-500 mb-2">ไม่พบตำแหน่งนี้</p>
+        {error && <p className="text-xs text-gray-400 mb-4">{error}</p>}
         <Link to="/" className="btn-primary">← กลับหน้าหลัก</Link>
       </div>
     )
@@ -21,6 +40,8 @@ export default function JobDetail() {
   const cat = CATEGORIES.find(c => c.id === job.category)
   const status = getStatus(job.deadline)
   const daysLeft = getDaysLeft(job.deadline)
+  const applyUrl = getApplyUrl(job, SOURCES)
+  const relatedJobs = categoryJobs.filter(item => item.id !== job.id).slice(0, 3)
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6">
@@ -51,6 +72,8 @@ export default function JobDetail() {
             </div>
             <p className="text-gray-500 text-sm mt-1">{job.department}</p>
             <p className="text-gray-400 text-xs">{job.ministry}</p>
+            {fromApi && <p className="text-[11px] text-green-600 mt-2">ข้อมูลล่าสุดจากฐานข้อมูล</p>}
+            {!fromApi && error && <p className="text-[11px] text-amber-600 mt-2">{error}</p>}
           </div>
         </div>
 
@@ -117,14 +140,20 @@ export default function JobDetail() {
 
         {/* CTA */}
         <div className="flex gap-3">
-          <a
-            href={job.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary flex-1 justify-center"
-          >
-            📄 สมัครที่เว็บไซต์ต้นสังกัด →
-          </a>
+          {applyUrl ? (
+            <a
+              href={applyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary flex-1 justify-center"
+            >
+              📄 สมัครที่เว็บไซต์ต้นสังกัด →
+            </a>
+          ) : (
+            <span className="btn-secondary flex-1 justify-center cursor-not-allowed opacity-70">
+              📄 ยังไม่มีลิงก์สมัครโดยตรง
+            </span>
+          )}
           <button
             onClick={() => toggle(job.id)}
             className="btn-secondary"
@@ -140,23 +169,46 @@ export default function JobDetail() {
 
       {/* Related */}
       <div>
-        <h2 className="text-sm font-semibold text-gray-500 mb-3">ตำแหน่งอื่นๆ ในหมวดเดียวกัน</h2>
-        <div className="space-y-2">
-          {JOBS.filter(j => j.category === job.category && j.id !== job.id).slice(0, 3).map(j => (
-            <Link
-              key={j.id}
-              to={`/job/${j.id}`}
-              className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:border-blue-200 transition-colors"
-            >
-              <span className="text-lg">{cat?.icon}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-800 truncate">{j.title}</p>
-                <p className="text-xs text-gray-400 truncate">{j.department}</p>
-              </div>
-              <span className="text-xs text-gray-300 shrink-0">→</span>
-            </Link>
-          ))}
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-500">
+          <h2>ตำแหน่งอื่นๆ ในหมวดเดียวกัน</h2>
+          {relatedFromApi && !relatedLoading && (
+            <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">
+              🗄️ DB
+            </span>
+          )}
+          {relatedError && !relatedLoading && (
+            <span className="text-[10px] text-amber-500" title={relatedError}>
+              ⚠️ Offline
+            </span>
+          )}
         </div>
+
+        {relatedLoading ? (
+          <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
+            กำลังโหลดตำแหน่งที่เกี่ยวข้อง...
+          </div>
+        ) : relatedJobs.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
+            ยังไม่มีตำแหน่งอื่นในหมวดนี้
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {relatedJobs.map(j => (
+              <Link
+                key={j.id}
+                to={`/job/${j.id}`}
+                className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:border-blue-200 transition-colors"
+              >
+                <span className="text-lg">{cat?.icon}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-800 truncate">{j.title}</p>
+                  <p className="text-xs text-gray-400 truncate">{j.department}</p>
+                </div>
+                <span className="text-xs text-gray-300 shrink-0">→</span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

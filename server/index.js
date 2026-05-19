@@ -2,6 +2,7 @@ require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
 const { Pool } = require('pg')
+const { withCanonicalApplyUrl } = require('./jobLinks')
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -47,8 +48,30 @@ app.get('/api/jobs', async (req, res) => {
   const orderBy = orderMap[sort] || orderMap.deadline
 
   try {
-    const { rows } = await pool.query(`SELECT * FROM jobs ${where} ORDER BY ${orderBy}`, params)
-    res.json({ jobs: rows, total: rows.length })
+    const [jobsResult, statsResult] = await Promise.all([
+      pool.query(`SELECT * FROM jobs ${where} ORDER BY ${orderBy}`, params),
+      pool.query(`
+        SELECT
+          COUNT(*)::int AS total_jobs,
+          COALESCE(SUM(positions), 0)::int AS total_positions,
+          COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
+          MAX(created_at)::date AS latest_update
+        FROM jobs
+      `),
+    ])
+
+    const stats = statsResult.rows[0]
+
+    res.json({
+      jobs: jobsResult.rows.map(withCanonicalApplyUrl),
+      total: jobsResult.rows.length,
+      stats: {
+        totalJobs: stats.total_jobs,
+        totalPositions: stats.total_positions,
+        openJobs: stats.open_jobs,
+        latestUpdate: stats.latest_update,
+      },
+    })
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Database error' })
@@ -60,7 +83,7 @@ app.get('/api/jobs/:id', async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM jobs WHERE id = $1', [req.params.id])
     if (!rows.length) return res.status(404).json({ error: 'Not found' })
-    res.json(rows[0])
+    res.json(withCanonicalApplyUrl(rows[0]))
   } catch (err) {
     res.status(500).json({ error: 'Database error' })
   }

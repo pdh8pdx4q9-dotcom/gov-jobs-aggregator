@@ -43,6 +43,13 @@ describe('JobCard', () => {
     expect(screen.getByText('นักวิเคราะห์นโยบายและแผน')).toBeInTheDocument()
   })
 
+  it('makes the whole card link to the job detail page', () => {
+    renderCard()
+    expect(
+      screen.getByRole('link', { name: 'ดูรายละเอียดตำแหน่ง นักวิเคราะห์นโยบายและแผน' })
+    ).toHaveAttribute('href', '/job/1')
+  })
+
   it('renders department', () => {
     renderCard()
     expect(screen.getByText('สำนักงบประมาณ')).toBeInTheDocument()

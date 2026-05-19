@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { SOURCES } from '../data/jobs'
+import { getApplyUrl, sanitizeExternalUrl } from '../utils/jobLinks'
+
+describe('jobLinks', () => {
+  it('accepts only http and https URLs', () => {
+    expect(sanitizeExternalUrl(' https://example.com/apply ')).toBe('https://example.com/apply')
+    expect(sanitizeExternalUrl('javascript:alert(1)')).toBe('')
+    expect(sanitizeExternalUrl('/relative/path')).toBe('')
+  })
+
+  it('falls back to official source URL when direct link is missing or unsafe', () => {
+    expect(getApplyUrl({ source: 'ก.พ.', url: 'javascript:alert(1)' }, SOURCES)).toBe('https://job.ocsc.go.th/')
+    expect(getApplyUrl({ raw_source: 'mea.or.th' }, SOURCES)).toBe('https://www.mea.or.th/career')
+  })
+
+  it('prefers canonical apply_url from the API before the raw source URL', () => {
+    expect(getApplyUrl({
+      apply_url: 'https://apply.example.go.th/job/123',
+      url: 'https://landing.example.go.th',
+      source: 'ก.พ.',
+    }, SOURCES)).toBe('https://apply.example.go.th/job/123')
+  })
+})

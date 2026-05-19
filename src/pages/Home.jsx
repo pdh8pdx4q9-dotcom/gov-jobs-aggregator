@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { JOBS, CATEGORIES, REGIONS, getStatus } from '../data/jobs'
+import { CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJobs } from '../hooks/useJobs'
 import JobCard from '../components/JobCard'
@@ -18,11 +18,10 @@ export default function Home() {
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
 
-  const { jobs: apiJobs, loading, error, fromApi } = useJobs({ search, category, region, sort })
+  const { jobs: apiJobs, stats, loading, error, fromApi } = useJobs({ search, category, region, sort })
 
   const filtered = (showClosed ? apiJobs : apiJobs.filter(j => getStatus(j.deadline) !== 'closed'))
-
-  const openCount = JOBS.filter(j => getStatus(j.deadline) !== 'closed').length
+  const latestUpdateLabel = formatThaiDate(stats.latestUpdate)
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 page-in">
@@ -39,16 +38,16 @@ export default function Home() {
         <p className="text-blue-100 text-sm relative z-10">ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ</p>
         <div className="flex justify-center flex-wrap gap-3 mt-4 relative z-10">
           <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
-            🟢 {openCount} ตำแหน่งเปิดรับ
+            🟢 {stats.openJobs.toLocaleString()} ตำแหน่งเปิดรับ
           </span>
           <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
-            📋 รวม {JOBS.length} ตำแหน่ง
+            📋 รวม {stats.totalJobs.toLocaleString()} ตำแหน่ง
           </span>
           <span className="flex items-center gap-1 bg-[#f5a623]/30 text-yellow-100 text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-yellow-400/30">
-            👥 {JOBS.reduce((s, j) => s + j.positions, 0).toLocaleString()} อัตราว่าง
+            👥 {stats.totalPositions.toLocaleString()} อัตราว่าง
           </span>
           <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
-            📅 อัปเดต 2026-05-16
+            📅 อัปเดต {latestUpdateLabel}
           </span>
         </div>
       </div>
@@ -189,3 +188,15 @@ export default function Home() {
   )
 }
 
+function formatThaiDate(value) {
+  if (!value) return 'ไม่ระบุ'
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'ไม่ระบุ'
+
+  return new Intl.DateTimeFormat('th-TH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(date)
+}
