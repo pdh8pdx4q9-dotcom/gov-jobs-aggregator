@@ -107,4 +107,57 @@ npm run deploy     # build + push to GitHub Pages
 
 ---
 
+## Agent Crawl Log
+
+### Scheduled Run — 2026-05-19 09:45
+
+**Agent:** Government Job Intelligence Agent (automated daily run)
+
+**Infrastructure created this run:**
+- Extended `jobs` table: added `province`, `employment_type`, `contact_info`, `pdf_url`, `source_hash`, `raw_source`, `qualification`
+- New table `crawl_sources` — 10 official sources registered (ocsc.go.th, doe.go.th, moph.go.th, ratchakitcha.soc.go.th, etc.)
+- New table `crawl_logs` — tracks per-run stats
+- New table `dedup_hashes` — SHA256-based deduplication
+
+**Sources crawled:**
+| Source | Type | Reliability |
+|--------|------|-------------|
+| ratchakarnjobs.com | html aggregator | 7/10 |
+| สมัครงานราชการ.com | html aggregator | 6/10 |
+| mea.or.th | official SOE | 9/10 |
+
+**Results:**
+- Jobs found: 16
+- Jobs inserted: 16 ✅
+- Jobs skipped (dup): 0
+- Run duration: 87ms
+
+**New jobs added today (16 ตำแหน่ง, 1,082 อัตรา):**
+
+| หน่วยงาน | อัตรา | หมดเขต |
+|----------|-------|--------|
+| กระทรวงสาธารณสุข | 243 | 17 มิ.ย. 69 |
+| สำนักการแพทย์ กรุงเทพมหานคร | 393 | 19 พ.ค. 69 |
+| การไฟฟ้านครหลวง (MEA) | 206 | (ปิดรับแล้ว) |
+| กรมธนารักษ์ | 69 | 28 พ.ค. 69 |
+| สำนักงาน กกต. | 36 | 15 มิ.ย. 69 |
+| กรมการจัดหางาน | 18 | 11 มิ.ย. 69 |
+| สถาบันการบินพลเรือน | 23 | 19 พ.ค. 69 |
+| หน่วยบัญชาการไซเบอร์ทหาร | 13 | 20 พ.ค. 69 |
+| กรมการพัฒนาชุมชน | 14 | 19 พ.ค. 69 |
+| สำนักงานนโยบายและแผนการขนส่ง (สนข.) | 15 | 23 มิ.ย. 69 |
+| กระทรวงคมนาคม (พิเศษ) | 10 | 23 มิ.ย. 69 |
+| กรมกิจการผู้สูงอายุ | 20 | 25 พ.ค. 69 |
+| กระทรวงยุติธรรม | 10 | 21 พ.ค. 69 |
+| กรมเจ้าท่า | 9 | 20 พ.ค. 69 |
+| การรถไฟแห่งประเทศไทย | 5 | 20 พ.ค. 69 |
+| สำนักงานป้องกันยาเสพติด | 8 | 20 พ.ค. 69 |
+
+**Database totals after run:**
+- Total jobs: **66** (เพิ่มจาก 50)
+- Total vacancies: **2,432 อัตรา**
+- Categories: central 23, hospital 11, soe 11, police 5, judge 6, edu 5, local 5
+
+---
+
 By **UP-Thawatchai** — siseof@gmail.com
