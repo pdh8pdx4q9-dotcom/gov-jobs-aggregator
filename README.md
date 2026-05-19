@@ -158,6 +158,8 @@ npm run deploy     # build + push to GitHub Pages
 - Total vacancies: **2,432 อัตรา**
 - Categories: central 23, hospital 11, soe 11, police 5, judge 6, edu 5, local 5
 
+ให้คลิกที่ปุ่ม สมัครที่เว็บไซต์ต้นสังกัด แล้ว redirect to หน้าที่กรอกใบสมัครงาน หรือหน้ารายละเอียดตำแหน่งที่เปิดรับเลบ 
+
 ---
 
 By **UP-Thawatchai** — siseof@gmail.com
