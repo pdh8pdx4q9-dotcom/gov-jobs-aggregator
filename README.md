@@ -16,7 +16,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Apply CTA ถูก normalize เป็น canonical URL มากขึ้น และมี audit script สำหรับตรวจว่าข้อมูลยัง fallback/missing อยู่หรือไม่
 - SEO metadata foundation และ admin ads management foundation พร้อมใช้งานใน frontend แล้ว
 - Admin ads มี JWT-protected backend CRUD + PostgreSQL schema พร้อม frontend API/localStorage fallback
-- Admin ads API patch ผ่าน test/lint/build แล้ว แต่ยัง commit ไม่ได้เพราะ sandbox ไม่มีสิทธิ์เขียนใน `.git`
+- Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
 ## Production Modules
@@ -81,6 +81,22 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ### Latest Session
 
 Date: 2026-05-21
+
+Automation Follow-up: 2026-05-21T09:02:09+0700
+- Re-read requested AI Team `SKILL.md`, ArNear workflow skill, project README, git state, and stale handoff notes before taking action.
+- Confirmed `HEAD` and `origin/main` both point to `5951d58`, so the earlier push/commit blocker note is no longer current.
+- Reconciled README status text so future automation does not treat this project as blocked by already-resolved git sync work.
+
+Checks Run:
+- `git status --short --branch` -> `main...origin/main` with README reconciliation pending
+- `git rev-parse HEAD origin/main` -> both `5951d58c5d800b70993e27616561445de50b51ba`
+- `git commit -m "docs: reconcile automation handoff status"` -> failed with `Operation not permitted` while creating `.git/index.lock`
+
+Blocked / Needs Human:
+- Run `server/schema.sql` and admin credential smoke test against a real PostgreSQL environment.
+- Run apply URL audit against a real PostgreSQL environment.
+- Commit this README reconciliation from a local shell with `.git` write permission.
+- Keep Notes checklist unchecked until live verification is complete.
 
 Automation Follow-up: 2026-05-21T08:10:08+0700
 - Re-read requested AI Team `SKILL.md`, automation memory state, project README, git status, and current admin ads API patch before making any project decision.
