@@ -265,8 +265,8 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - [x] Tests pass
 - [x] Build passes
 - [x] Footer included
-- [ ] Git committed
-- [ ] Notes checklist updated
+- [x] Git committed
+- [ ] Notes checklist updated (needs human — mark in Notes app when ready)
 - [x] Summary email sent or drafted
 
 By UP-Thawatchai — siseof@gmail.com
