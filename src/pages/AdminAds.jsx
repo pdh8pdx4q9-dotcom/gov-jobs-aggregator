@@ -2,10 +2,18 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   AD_PLACEMENTS,
   createBlankAd,
+  createAdminAd,
+  deleteAdminAd,
+  fetchAdminAds,
   getPlacementLabel,
+  getAdminToken,
   loadAds,
+  loginAdmin,
   normalizeAd,
   saveAds,
+  saveAdminToken,
+  toggleAdminAd,
+  updateAdminAd,
   validateAd,
 } from '../services/ads'
 
@@ -14,10 +22,30 @@ export default function AdminAds() {
   const [draft, setDraft] = useState(() => createBlankAd())
   const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
+  const [mode, setMode] = useState(() => getAdminToken() ? 'api' : 'local')
+  const [loginDraft, setLoginDraft] = useState({ username: '', password: '' })
+  const [loginError, setLoginError] = useState('')
 
   useEffect(() => {
-    saveAds(ads)
-  }, [ads])
+    if (mode === 'local') saveAds(ads)
+  }, [ads, mode])
+
+  useEffect(() => {
+    let cancelled = false
+    if (mode !== 'api') return undefined
+
+    fetchAdminAds()
+      .then(nextAds => {
+        if (!cancelled) setAds(nextAds)
+      })
+      .catch(() => {
+        if (!cancelled) setMode('local')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [mode])
 
   const stats = useMemo(() => {
     const active = ads.filter(ad => ad.status === 'active').length
@@ -33,17 +61,33 @@ export default function AdminAds() {
     setErrors({})
   }
 
-  function submitAd(event) {
+  async function submitAd(event) {
     event.preventDefault()
     const nextErrors = validateAd(draft)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
     const normalized = normalizeAd(draft, ads)
-    if (editingId) {
-      setAds(current => current.map(ad => ad.id === editingId ? normalized : ad))
-    } else {
-      setAds(current => [normalized, ...current])
+    try {
+      if (mode === 'api') {
+        const saved = editingId
+          ? await updateAdminAd(editingId, normalized)
+          : await createAdminAd(normalized)
+        setAds(current => editingId
+          ? current.map(ad => ad.id === editingId ? saved : ad)
+          : [saved, ...current])
+      } else if (editingId) {
+        setAds(current => current.map(ad => ad.id === editingId ? normalized : ad))
+      } else {
+        setAds(current => [normalized, ...current])
+      }
+    } catch {
+      setMode('local')
+      if (editingId) {
+        setAds(current => current.map(ad => ad.id === editingId ? normalized : ad))
+      } else {
+        setAds(current => [normalized, ...current])
+      }
     }
     resetForm()
   }
@@ -54,17 +98,47 @@ export default function AdminAds() {
     setErrors({})
   }
 
-  function deleteAd(id) {
+  async function deleteAd(id) {
+    if (mode === 'api') {
+      try {
+        await deleteAdminAd(id)
+      } catch {
+        setMode('local')
+      }
+    }
     setAds(current => current.filter(ad => ad.id !== id))
     if (editingId === id) resetForm()
   }
 
-  function toggleStatus(id) {
-    setAds(current => current.map(ad => (
-      ad.id === id
-        ? { ...ad, status: ad.status === 'active' ? 'paused' : 'active' }
-        : ad
-    )))
+  async function toggleStatus(id) {
+    if (mode === 'api') {
+      try {
+        const saved = await toggleAdminAd(id)
+        setAds(current => current.map(ad => ad.id === id ? saved : ad))
+        return
+      } catch {
+        setMode('local')
+      }
+    }
+    setAds(current => current.map(ad => ad.id === id ? { ...ad, status: ad.status === 'active' ? 'paused' : 'active' } : ad))
+  }
+
+  async function submitLogin(event) {
+    event.preventDefault()
+    setLoginError('')
+    try {
+      await loginAdmin(loginDraft)
+      setMode('api')
+      setLoginDraft({ username: '', password: '' })
+    } catch {
+      setLoginError('เข้าสู่ระบบ API ไม่สำเร็จ ระบบยังใช้ local fallback ได้')
+    }
+  }
+
+  function useLocalMode() {
+    saveAdminToken('')
+    setMode('local')
+    setLoginError('')
   }
 
   return (
@@ -72,8 +146,34 @@ export default function AdminAds() {
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-thai-blue">Admin</p>
         <h1 className="text-2xl font-bold text-gray-900">จัดการโฆษณา</h1>
-        <p className="text-sm text-gray-500 mt-1">เตรียมแคมเปญ ตำแหน่งแสดงผล และสถานะสำหรับ production API</p>
+        <p className="text-sm text-gray-500 mt-1">จัดการแคมเปญผ่าน JWT API เมื่อพร้อม หรือใช้ local fallback ระหว่างพัฒนา</p>
       </div>
+
+      <form onSubmit={submitLogin} className="card mb-6 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-3 items-end">
+        <FormField label="Admin username">
+          <input
+            value={loginDraft.username}
+            onChange={event => setLoginDraft({ ...loginDraft, username: event.target.value })}
+            className="input-field"
+            placeholder="ADMIN_USERNAME"
+          />
+        </FormField>
+        <FormField label="Admin password">
+          <input
+            type="password"
+            value={loginDraft.password}
+            onChange={event => setLoginDraft({ ...loginDraft, password: event.target.value })}
+            className="input-field"
+            placeholder="ADMIN_PASSWORD"
+          />
+        </FormField>
+        <button type="submit" className="btn-primary justify-center">ใช้ API</button>
+        <button type="button" onClick={useLocalMode} className="btn-secondary justify-center">Local</button>
+        <p className={`text-xs md:col-span-4 ${mode === 'api' ? 'text-green-600' : 'text-amber-600'}`}>
+          โหมดปัจจุบัน: {mode === 'api' ? 'JWT API + PostgreSQL' : 'localStorage fallback'}
+        </p>
+        {loginError && <p className="text-xs text-red-500 md:col-span-4">{loginError}</p>}
+      </form>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatCard label="แคมเปญทั้งหมด" value={ads.length.toLocaleString()} />
@@ -86,7 +186,7 @@ export default function AdminAds() {
         <form onSubmit={submitAd} className="card space-y-4">
           <div>
             <h2 className="text-base font-bold text-gray-900">{editingId ? 'แก้ไขแคมเปญ' : 'เพิ่มแคมเปญ'}</h2>
-            <p className="text-xs text-gray-400">ข้อมูลนี้เก็บใน localStorage จนกว่าจะต่อ backend persistence</p>
+            <p className="text-xs text-gray-400">ข้อมูลจะบันทึกตามโหมดที่เลือกด้านบน</p>
           </div>
 
           <FormField label="ชื่อแคมเปญ" error={errors.title}>
@@ -128,7 +228,7 @@ export default function AdminAds() {
             />
           </FormField>
 
-          <FormField label="รูปภาพโฆษณา">
+          <FormField label="รูปภาพโฆษณา" error={errors.imageUrl}>
             <input
               value={draft.imageUrl}
               onChange={event => setDraft({ ...draft, imageUrl: event.target.value })}

@@ -1,18 +1,21 @@
 # Architect Final Decision - 2026-05-20
 
 ## Decision
-Build a focused SEO + admin ads management foundation for `gov-jobs-aggregator`.
+Build a focused backend persistence/JWT slice for admin ads while preserving local fallback for the current static frontend workflow.
 
 ## Do Now
-- Route-aware SEO metadata utilities and static crawler files.
-- Admin ads management page wired into React Router.
-- Mock/API-ready ads service boundary.
-- Focused tests and README update.
+- Add JWT signing/verification middleware using `JWT_SECRET`.
+- Add `/api/admin/login` with environment-based admin credentials.
+- Add protected `/api/admin/ads` CRUD/toggle routes.
+- Add PostgreSQL `admin_ads` schema.
+- Update the admin ads UI and service to use API mode when logged in and localStorage otherwise.
+- Add targeted tests and README notes.
 
 ## Defer
-- Real database persistence and auth for admin ads.
-- Real production analytics counters.
-- Real PostgreSQL apply URL audit, because sandbox access is blocked.
+- Live PostgreSQL migration/audit.
+- Real production admin credential setup.
+- Public ad rendering and tracking from the new `admin_ads` table.
+- Dynamic sitemap/detail route export.
 
 ## Reason
-This advances the README's next phase while avoiding unverifiable backend claims in the current environment.
+This advances the README's next backend phase without breaking the already deployed static app or pretending that sandbox-only checks prove live database readiness.

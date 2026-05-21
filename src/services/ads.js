@@ -1,4 +1,6 @@
 const STORAGE_KEY = 'gov-jobs-admin-ads'
+const TOKEN_KEY = 'gov-jobs-admin-token'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
 
 export const AD_PLACEMENTS = [
   { id: 'home_top', label: 'หน้าแรกด้านบน' },
@@ -45,6 +47,61 @@ export function saveAds(ads) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(ads))
 }
 
+export function getAdminToken() {
+  return localStorage.getItem(TOKEN_KEY) || ''
+}
+
+export function saveAdminToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token)
+  } else {
+    localStorage.removeItem(TOKEN_KEY)
+  }
+}
+
+export async function loginAdmin(credentials) {
+  const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+  })
+  if (!response.ok) throw new Error('Login failed')
+  const data = await response.json()
+  saveAdminToken(data.token)
+  return data.token
+}
+
+export async function fetchAdminAds() {
+  const data = await apiRequest('/api/admin/ads')
+  return Array.isArray(data.ads) ? data.ads : []
+}
+
+export async function createAdminAd(ad) {
+  return apiRequest('/api/admin/ads', {
+    method: 'POST',
+    body: JSON.stringify(ad),
+  })
+}
+
+export async function updateAdminAd(id, ad) {
+  return apiRequest(`/api/admin/ads/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(ad),
+  })
+}
+
+export async function toggleAdminAd(id) {
+  return apiRequest(`/api/admin/ads/${id}/toggle`, {
+    method: 'PATCH',
+  })
+}
+
+export async function deleteAdminAd(id) {
+  await apiRequest(`/api/admin/ads/${id}`, {
+    method: 'DELETE',
+  })
+}
+
 export function createBlankAd() {
   return {
     id: null,
@@ -84,6 +141,8 @@ export function validateAd(ad) {
   if (!ad.title.trim()) errors.title = 'กรอกชื่อแคมเปญ'
   if (!ad.advertiser.trim()) errors.advertiser = 'กรอกชื่อผู้ลงโฆษณา'
   if (!ad.targetUrl.trim()) errors.targetUrl = 'กรอกลิงก์ปลายทางหรืออีเมลติดต่อ'
+  if (ad.targetUrl.trim() && !isAllowedTargetUrl(ad.targetUrl.trim())) errors.targetUrl = 'ลิงก์ต้องขึ้นต้นด้วย https:// หรือ mailto:'
+  if (ad.imageUrl.trim() && !ad.imageUrl.trim().startsWith('https://')) errors.imageUrl = 'รูปภาพต้องเป็น https://'
   if (!AD_PLACEMENTS.some(item => item.id === ad.placement)) errors.placement = 'เลือกตำแหน่งโฆษณา'
   if (ad.endsAt && ad.startsAt && ad.endsAt < ad.startsAt) errors.endsAt = 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม'
   return errors
@@ -103,4 +162,26 @@ function safeParse(value) {
 
 function today() {
   return new Date().toISOString().slice(0, 10)
+}
+
+async function apiRequest(path, options = {}) {
+  const token = getAdminToken()
+  if (!token) throw new Error('Admin token is missing')
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...options.headers,
+    },
+  })
+
+  if (response.status === 204) return null
+  if (!response.ok) throw new Error(`Admin ads API failed: ${response.status}`)
+  return response.json()
+}
+
+function isAllowedTargetUrl(value) {
+  return value.startsWith('https://') || value.startsWith('mailto:')
 }

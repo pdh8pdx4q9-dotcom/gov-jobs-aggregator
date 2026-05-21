@@ -1,16 +1,13 @@
 # Codex Response - 2026-05-20
 
-## Technical Challenge
-- I do not recommend attempting a full PostgreSQL-backed admin release in this run because the environment cannot verify DB connectivity.
-- I do recommend implementing a durable frontend/admin foundation with typed mock data, local mutation flows, and route wiring, then documenting the backend persistence as the next phase.
+## Architect
+Add the backend API contract without forcing the static frontend to depend on it. The server should own validation and JWT auth; the React admin page should detect API availability and keep local fallback.
 
-## Proposed Scope
-- Add SEO metadata generation for home/detail/source/admin routes and static robots/sitemap files for GitHub Pages.
-- Add admin ads management UI with create/edit/delete/toggle flows against a service boundary.
-- Add tests for SEO metadata and admin ads interactions.
-- Update README truthfully: foundation ready, backend persistence still next.
+## Critic
+Do not call this production-complete until a real `DATABASE_URL`/PostgreSQL equivalent is configured and the admin credentials are tested outside the sandbox. A local fallback is useful, but it is not a substitute for persistence.
 
-## Deferred
-- JWT admin auth.
-- PostgreSQL ads table migrations and write endpoints.
-- Production click/impression analytics persistence.
+## Engineer
+Implement `adminAuth` and `adminAds` helpers, wire Express routes in `server/index.js`, add `admin_ads` table/indexes, adapt `src/services/ads.js`, and update `AdminAds.jsx` to support API login plus local fallback.
+
+## Product Manager
+The admin screen should make the current mode visible. Users need to know whether changes are stored in PostgreSQL through JWT API or only localStorage.

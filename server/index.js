@@ -3,6 +3,8 @@ const express = require('express')
 const cors = require('cors')
 const { Pool } = require('pg')
 const { withCanonicalApplyUrl } = require('./jobLinks')
+const { signJwt, requireAdminAuth } = require('./adminAuth')
+const { mapDbAd, validateAdPayload } = require('./adminAds')
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -17,6 +19,23 @@ const pool = new Pool({
 
 app.use(cors())
 app.use(express.json())
+
+app.post('/api/admin/login', (req, res) => {
+  const { username = '', password = '' } = req.body || {}
+  const expectedUsername = process.env.ADMIN_USERNAME
+  const expectedPassword = process.env.ADMIN_PASSWORD
+
+  if (!process.env.JWT_SECRET || !expectedUsername || !expectedPassword) {
+    return res.status(503).json({ error: 'Admin auth is not configured' })
+  }
+
+  if (username !== expectedUsername || password !== expectedPassword) {
+    return res.status(401).json({ error: 'Invalid credentials' })
+  }
+
+  const token = signJwt({ sub: username, role: 'admin' }, process.env.JWT_SECRET)
+  res.json({ token })
+})
 
 // GET /api/jobs  — search, filter, sort
 app.get('/api/jobs', async (req, res) => {
@@ -85,6 +104,92 @@ app.get('/api/jobs/:id', async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: 'Not found' })
     res.json(withCanonicalApplyUrl(rows[0]))
   } catch {
+    res.status(500).json({ error: 'Database error' })
+  }
+})
+
+app.get('/api/admin/ads', requireAdminAuth, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM admin_ads ORDER BY created_at DESC, id DESC')
+    res.json({ ads: rows.map(mapDbAd) })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Database error' })
+  }
+})
+
+app.post('/api/admin/ads', requireAdminAuth, async (req, res) => {
+  const { ad, errors } = validateAdPayload(req.body)
+  if (Object.keys(errors).length > 0) return res.status(400).json({ errors })
+
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO admin_ads
+        (title, advertiser, placement, target_url, image_url, starts_at, ends_at, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [ad.title, ad.advertiser, ad.placement, ad.targetUrl, ad.imageUrl || null, ad.startsAt, ad.endsAt, ad.status],
+    )
+    res.status(201).json(mapDbAd(rows[0]))
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Database error' })
+  }
+})
+
+app.put('/api/admin/ads/:id', requireAdminAuth, async (req, res) => {
+  const { ad, errors } = validateAdPayload(req.body)
+  if (Object.keys(errors).length > 0) return res.status(400).json({ errors })
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE admin_ads
+       SET title = $1,
+           advertiser = $2,
+           placement = $3,
+           target_url = $4,
+           image_url = $5,
+           starts_at = $6,
+           ends_at = $7,
+           status = $8,
+           updated_at = NOW()
+       WHERE id = $9
+       RETURNING *`,
+      [ad.title, ad.advertiser, ad.placement, ad.targetUrl, ad.imageUrl || null, ad.startsAt, ad.endsAt, ad.status, req.params.id],
+    )
+    if (!rows.length) return res.status(404).json({ error: 'Not found' })
+    res.json(mapDbAd(rows[0]))
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Database error' })
+  }
+})
+
+app.patch('/api/admin/ads/:id/toggle', requireAdminAuth, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE admin_ads
+       SET status = CASE WHEN status = 'active' THEN 'paused' ELSE 'active' END,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [req.params.id],
+    )
+    if (!rows.length) return res.status(404).json({ error: 'Not found' })
+    res.json(mapDbAd(rows[0]))
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Database error' })
+  }
+})
+
+app.delete('/api/admin/ads/:id', requireAdminAuth, async (req, res) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM admin_ads WHERE id = $1', [req.params.id])
+    if (!rowCount) return res.status(404).json({ error: 'Not found' })
+    res.status(204).end()
+  } catch (err) {
+    console.error(err)
     res.status(500).json({ error: 'Database error' })
   }
 })

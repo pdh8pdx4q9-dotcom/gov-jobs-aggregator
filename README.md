@@ -15,6 +15,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Backend/API และ PostgreSQL schema พร้อมสำหรับดึงข้อมูลงานจริง
 - Apply CTA ถูก normalize เป็น canonical URL มากขึ้น และมี audit script สำหรับตรวจว่าข้อมูลยัง fallback/missing อยู่หรือไม่
 - SEO metadata foundation และ admin ads management foundation พร้อมใช้งานใน frontend แล้ว
+- Admin ads มี JWT-protected backend CRUD + PostgreSQL schema พร้อม frontend API/localStorage fallback
+- Admin ads API patch ผ่าน test/lint/build แล้ว แต่ยัง commit ไม่ได้เพราะ sandbox ไม่มีสิทธิ์เขียนใน `.git`
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
 ## Production Modules
@@ -49,12 +51,14 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม `public/robots.txt` และ `public/sitemap.xml`
 - เพิ่มหน้า `/admin/ads` สำหรับจัดการโฆษณาแบบ frontend/localStorage foundation
 - เพิ่ม tests สำหรับ admin ads interactions และ SEO metadata
+- เพิ่ม JWT admin login, protected admin ads CRUD API, `admin_ads` schema, และ admin UI API fallback
 
 ## Next Phase
 
 - รัน `npm --prefix server run audit:apply:strict` บนเครื่องหรือ runner ที่เข้าถึง PostgreSQL จริงได้
 - เติม source-specific parser สำหรับแหล่งที่ยัง fallback ไป `official_source`
-- ต่อ backend persistence/JWT สำหรับ admin ads management
+- รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
+- ต่อ public ad rendering/tracking จาก `admin_ads` table
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
 
 ## Commands
@@ -67,13 +71,92 @@ npm run build
 npm run lint
 npm --prefix server run audit:apply:seed
 npm --prefix server run audit:apply
+
+# Admin ads API env
+JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --prefix server run dev
 ```
 
 ## QA / Known Issues
 
 ### Latest Session
 
-Date: 2026-05-20
+Date: 2026-05-21
+
+Automation Follow-up: 2026-05-21T08:10:08+0700
+- Re-read requested AI Team `SKILL.md`, automation memory state, project README, git status, and current admin ads API patch before making any project decision.
+- Continued `gov-jobs-aggregator` because it still has the highest-priority unfinished README/git state; did not read a new Notes item or start another project.
+- Re-validated the existing JWT admin ads API/frontend fallback patch. Focused admin ads tests passed; lint and production build passed.
+- Full suite through Vitest's normal combined runner still showed sandbox worker scheduling timeouts, but every test file passed when run individually with one worker.
+- Confirmed `.git` remains blocked in this sandbox: `touch .git/codex-write-test` fails with `Operation not permitted`.
+- No implementation scope was expanded because the remaining blockers are local git permission and live PostgreSQL/admin credential verification.
+
+Checks Run:
+- `npm test -- --run AdminAds.test.jsx adminAdsServer.test.js --pool=threads --maxWorkers=1 --no-file-parallelism` -> 6 tests passed
+- `for f in src/test/*.test.*; do npm test -- --run "$f" --pool=threads --maxWorkers=1 --no-file-parallelism --testTimeout=15000; done` -> 53 tests passed across 10 files
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `.git` write probe -> failed with `Operation not permitted`
+
+Blocked / Needs Human:
+- Commit the current admin ads API patch from a local shell with `.git` write permission.
+- Run `server/schema.sql` and admin credential smoke test against a real PostgreSQL environment.
+- Keep Notes checklist unchecked until commit/release is complete.
+
+Automation Follow-up: 2026-05-20T20:03:28+0700
+- Re-read automation memory state, ArNear workflow skill, requested AI Team `SKILL.md`, project README, git status, final meeting decision, and current admin ads API patch.
+- Continued `gov-jobs-aggregator` because it has the highest-priority uncommitted README-driven work; did not start a new Notes item.
+- Re-ran validation: focused admin ads tests passed, full Vitest suite passed, lint passed, and production build passed.
+- Confirmed `.git` remains blocked in this sandbox: `touch .git/codex-write-test` fails with `Operation not permitted`.
+- No code scope was expanded because the remaining blockers are local git permission and live PostgreSQL verification.
+
+Checks Run:
+- `npm test -- --run AdminAds.test.jsx adminAdsServer.test.js` → 6 tests passed
+- `npm run lint` → passed
+- `npm test -- --run` → 55 tests passed
+- `npm run build` → passed
+- `.git` write probe → failed with `Operation not permitted`
+
+Blocked / Needs Human:
+- Commit the current admin ads API patch from a local shell with `.git` write permission.
+- Run `server/schema.sql` and admin credential smoke test against a real PostgreSQL environment.
+- Keep Notes checklist unchecked until commit/release is complete.
+
+Automation Follow-up: 2026-05-20T19:46:00+0700
+- Re-read requested AI Team `SKILL.md`, automation memory state, ArNear workflow skill, project README, git status, final meeting decision, and current admin ads API patch.
+- Verified the uncommitted JWT admin ads API/frontend fallback change set instead of starting a new Notes item.
+- Re-ran validation: focused admin ads tests passed, full Vitest suite passed, lint passed, and production build passed.
+- Confirmed `.git` remains blocked in this sandbox: `touch .git/codex-write-test` fails with `Operation not permitted`.
+- Corrected release checklist state so `Git committed` and `Notes checklist updated` are not marked complete while this patch is still uncommitted.
+
+Checks Run:
+- `npm test -- --run AdminAds.test.jsx adminAdsServer.test.js` → 6 tests passed
+- `npm test -- --run` → 55 tests passed
+- `npm run lint` → passed
+- `npm run build` → passed
+- `.git` write probe → failed with `Operation not permitted`
+
+Blocked / Needs Human:
+- Commit the current admin ads API patch from a local shell with `.git` write permission.
+- Run `server/schema.sql` and admin credential smoke test against a real PostgreSQL environment.
+- Leave Notes checklist unchecked until the patch is committed/released.
+
+Automation Follow-up: 2026-05-20T17:05:00+0700
+- Re-read automation memory, requested AI Team `SKILL.md`, project README, git state, and existing meeting artifacts.
+- Apple Notes access was unavailable through AppleScript/local readable files, so continued the next actionable README phase instead of starting a new Notes item blindly.
+- Added JWT admin auth helpers, environment-based `/api/admin/login`, protected admin ads CRUD/toggle routes, and PostgreSQL `admin_ads` schema.
+- Updated `/admin/ads` to support JWT API mode when logged in and localStorage fallback when API credentials/server are unavailable.
+- Added targeted tests for admin ads UI validation and server-side JWT/ad validation helpers.
+
+Checks Run:
+- `npm test -- --run AdminAds.test.jsx adminAdsServer.test.js` → 6 tests passed
+- `npm test -- --run` → 55 tests passed
+- `npm run lint` → passed
+- `npm run build` → passed
+- `git commit -m "feat: add admin ads API persistence"` → failed because sandbox cannot create `.git/index.lock`
+
+Blocked / Needs Human:
+- Live PostgreSQL migration and credential verification still need a machine/runner with database access.
+- Git commit still needs a local environment that can write inside `.git`.
 
 Automation Follow-up: 2026-05-20T06:02:17+0700
 - Re-read automation memory, requested AI Team `SKILL.md`, project README, git state, and final meeting decision.
@@ -182,8 +265,8 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - [x] Tests pass
 - [x] Build passes
 - [x] Footer included
-- [x] Git committed
-- [x] Notes checklist updated
+- [ ] Git committed
+- [ ] Notes checklist updated
 - [x] Summary email sent or drafted
 
 By UP-Thawatchai — siseof@gmail.com
