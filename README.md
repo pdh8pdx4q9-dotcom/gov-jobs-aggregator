@@ -272,6 +272,13 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - ทำ dynamic SEO/sitemap จากข้อมูล production
 - ทำ pagination 50 รายการ
 
+### Session 2026-05-22 16:00 +07 — Vercel Blank Page Fix
+
+- Human report: Vercel opened to a white page.
+- Fix: changed Vite `base` from hardcoded `/gov-jobs-aggregator/` to `process.env.VITE_BASE_URL || '/'` so Vercel root deploys load assets correctly.
+- Fix: added `vercel.json` with Vite build settings and SPA rewrite to `index.html`.
+- GitHub Pages deploys should set `VITE_BASE_URL=/gov-jobs-aggregator/` when building.
+
 ## Release Checklist
 
 - [x] Public app works
