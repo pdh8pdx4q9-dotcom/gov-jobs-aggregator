@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
 import Footer from './components/Footer'
 import SEOHead from './components/SEOHead'
@@ -11,7 +11,7 @@ import AdminAds from './pages/AdminAds'
 
 export default function App() {
   return (
-    <HashRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <SEOHead />
       <div className="min-h-screen flex flex-col bg-gray-50">
         <Header />
@@ -27,6 +27,6 @@ export default function App() {
         </main>
         <Footer />
       </div>
-    </HashRouter>
+    </BrowserRouter>
   )
 }

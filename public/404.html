@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>รวมงานราชการไทย</title>
+  <script>
+    // GitHub Pages SPA redirect — preserve full path for BrowserRouter
+    var l = window.location;
+    var segs = l.pathname.split('/');
+    // keep 1 path segment (the repo name) for project pages
+    l.replace(
+      l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+      segs.slice(0, 2).join('/') + '/?/' +
+      segs.slice(2).join('/').replace(/&/g, '~and~') +
+      (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
+      l.hash
+    );
+  </script>
+</head>
+<body></body>
+</html>

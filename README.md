@@ -80,24 +80,7 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 
 ### Latest Session
 
-Date: 2026-05-25
-
-Automation Follow-up: 2026-05-25T09:39:00+0700
-- Implemented 4 pending release checklist items.
-- Header: changed to solid `bg-thai-blue` background with white nav text and gold "ไทย" brand text — all nav links readable and functional.
-- Footer: removed QR code image and "เลี้ยงกาแฟ" donation text; redesigned with blue background matching header, correct developer/address/contact info.
-- Pagination: replaced hardcoded `slice(0,9)` with proper per-page selector (10/20/50/100), page state, and numbered pagination controls with ellipsis. Defaults to 20/page, sorted by deadline. Page resets on any filter change.
-- All 55 Vitest tests pass; production build passes.
-- Committed and pushed to GitHub.
-
-Checks Run:
-- `npm test -- --run --pool=threads --maxWorkers=1 --no-file-parallelism` → 55 tests passed
-- `npm run build` → passed (326 kB JS, 25 kB CSS)
-
-Remaining / Needs Human:
-- URL year change (`/gov-jobs-aggregator-2026/`) requires GitHub repo rename — human action.
-- icon.ico redesign pending.
-- Notes checklist update — mark in Notes app when satisfied with live site.
+Date: 2026-05-24
 
 Automation Follow-up: 2026-05-24T09:45:00+0700
 - Ran scheduled gov-job intelligence agent for Thailand.
@@ -319,6 +302,20 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - ทำ dynamic SEO/sitemap จากข้อมูล production
 - ทำ pagination 50 รายการ
 
+### Automation Follow-up: 2026-05-25 (scheduled task)
+
+- Switched `HashRouter` → `BrowserRouter` with `basename={import.meta.env.BASE_URL}` for clean History API routing.
+- Added `public/404.html` with GitHub Pages SPA redirect hack so deep links work on `upthawatchai.github.io`.
+- Added SPA redirect-restore script to `index.html`.
+- `Header.jsx`: hides "Ads" nav link from regular users — visible only when admin JWT token is present in localStorage.
+- Replaced generic purple Claude favicon with Thai-government-themed SVG (blue circle, gold temple/pagoda).
+- All 55 tests pass, lint clean, production build succeeds.
+
+Checks Run:
+- `npm test -- --run --pool=threads --maxWorkers=1 --no-file-parallelism` → 55 tests passed
+- `npm run lint` → passed
+- `npm run build` → passed
+
 ### Session 2026-05-22 16:00 +07 — Vercel Blank Page Fix
 
 - Human report: Vercel opened to a white page.
@@ -338,13 +335,14 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - [x] Git committed
 - [ ] Notes checklist updated (needs human — mark in Notes app when ready)
 - [x] Summary email sent or drafted
-- [ ] ช้ History API (Browser Routing)
+- [x] ช้ History API (Browser Routing)
 - [x] ทำ paging list job 10,20,50,100 order by ที่จะหมดเขตรับสมัคร ชึ้นอันดับแรก
 - [x] ตัด footer ตรง QR Code กับ เลี้ยงกาแฟออก
-- [x] ให้ Header สีน้ำเงิน กดได้จริง
-- [x] ออกแบบ UX/UI ใหม่เพิ่มให้สวยขึ้นแต่ใช้งานง่าย
-- [ ] ออกแบบ icon.ico แล้วเปลี่ยนให้ด้วย
-
+- [x] ให้ Header 	สีน้ำเงิน กดได้จริง
+- [x] ออกแบบ UX/UI ใหม่เพ่ิมให้สวยขึ้นแต่ใช้งานง่าย
+- [x] ออกแบบ icon.ico แล้วเปลี่ยนให้ด้วย
+- [x] Header Ads ให้เห็นเฉพาะ user ที่ login ด้วย username/password admin เท่านั้นส่วนอื่นๆ ให้เห็นหมดเหมือนเดิมไม่จำเป็นต้อง login
+- [x] ลงพื้นที่โฆษณา ต่ิดต่อโฆษณา ให้ติดต่อ line sinjugu
 
 
 
