@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJobs } from '../hooks/useJobs'
@@ -22,6 +22,9 @@ export default function Home() {
   const [pageSize, setPageSize] = useState(20)
   const [page, setPage] = useState(1)
 
+  const searchRef = useRef(null)
+  const jobListRef = useRef(null)
+
   const { jobs: apiJobs, stats, loading, error, fromApi } = useJobs({ search, category, region, sort })
 
   const filtered = showClosed ? apiJobs : apiJobs.filter(j => getStatus(j.deadline) !== 'closed')
@@ -30,6 +33,9 @@ export default function Home() {
   const latestUpdateLabel = formatThaiDate(stats.latestUpdate)
 
   useEffect(() => { setPage(1) }, [search, category, region, sort, showClosed, pageSize])
+
+  const scrollToSearch = () => searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  const scrollToJobs = () => jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 page-in">
@@ -42,19 +48,33 @@ export default function Home() {
         <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 relative z-10">
           🏛️ รวมงานราชการไทย
         </h1>
-        <p className="text-blue-100 text-sm relative z-10">ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ</p>
+        <button
+          onClick={scrollToSearch}
+          className="text-blue-100 text-sm relative z-10 hover:text-white transition-colors underline-offset-2 hover:underline cursor-pointer"
+        >
+          ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ
+        </button>
         <div className="flex justify-center flex-wrap gap-3 mt-4 relative z-10">
-          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
+          <button
+            onClick={() => { setShowClosed(false); setCategory('all'); setRegion('all'); scrollToJobs() }}
+            className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/25 hover:scale-105 transition-all cursor-pointer"
+          >
             🟢 {stats.openJobs.toLocaleString()} ตำแหน่งเปิดรับ
-          </span>
-          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
+          </button>
+          <button
+            onClick={() => { setShowClosed(true); setCategory('all'); setRegion('all'); scrollToJobs() }}
+            className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/25 hover:scale-105 transition-all cursor-pointer"
+          >
             📋 รวม {stats.totalJobs.toLocaleString()} ตำแหน่ง
-          </span>
-          <span className="flex items-center gap-1 bg-[#f5a623]/30 text-yellow-100 text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-yellow-400/30">
+          </button>
+          <button
+            onClick={() => { setSort('positions'); setShowClosed(false); scrollToJobs() }}
+            className="flex items-center gap-1 bg-[#f5a623]/30 text-yellow-100 text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-yellow-400/30 hover:bg-[#f5a623]/50 hover:scale-105 transition-all cursor-pointer"
+          >
             👥 {stats.totalPositions.toLocaleString()} อัตราว่าง
-          </span>
-          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
-            📅 อัปเดต {latestUpdateLabel}
+          </button>
+          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20" title={`ข้อมูลล่าสุดจาก${fromApi ? 'ฐานข้อมูล' : 'ข้อมูล Offline'}`}>
+            📅 อัปเดต {latestUpdateLabel}{fromApi && <span className="ml-1 text-[9px] bg-green-400/30 text-green-200 px-1 rounded">DB</span>}
           </span>
         </div>
       </div>
@@ -70,7 +90,7 @@ export default function Home() {
       </div>
 
       {/* Search */}
-      <div className="mb-4">
+      <div className="mb-4" ref={searchRef}>
         <input
           type="text"
           value={search}
@@ -151,6 +171,7 @@ export default function Home() {
       </div>
 
       {/* Job grid */}
+      <div ref={jobListRef} />
       {loading ? (
         <div className="text-center py-20 text-gray-400">
           <div className="text-4xl mb-3 animate-pulse">🔍</div>
