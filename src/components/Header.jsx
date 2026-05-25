@@ -11,8 +11,8 @@ export default function Header() {
       to={to}
       className={`relative px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
         pathname === to
-          ? 'bg-thai-blue text-white'
-          : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+          ? 'bg-white/20 text-white'
+          : 'text-white/75 hover:text-white hover:bg-white/10'
       }`}
     >
       {label}
@@ -26,13 +26,13 @@ export default function Header() {
   )
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-100 shadow-sm">
+    <header className="sticky top-0 z-50 bg-thai-blue shadow-md">
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2 font-bold">
           <span className="text-2xl">🏛️</span>
           <div className="hidden sm:block">
-            <span className="text-thai-blue text-base font-bold">งานราชการ</span>
-            <span className="text-thai-red text-base font-bold">ไทย</span>
+            <span className="text-white text-base font-bold">งานราชการ</span>
+            <span className="text-thai-gold text-base font-bold">ไทย</span>
           </div>
         </Link>
         <nav className="flex items-center gap-1 overflow-x-auto">

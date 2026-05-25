@@ -80,7 +80,54 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 
 ### Latest Session
 
-Date: 2026-05-21
+Date: 2026-05-25
+
+Automation Follow-up: 2026-05-25T09:39:00+0700
+- Implemented 4 pending release checklist items.
+- Header: changed to solid `bg-thai-blue` background with white nav text and gold "ไทย" brand text — all nav links readable and functional.
+- Footer: removed QR code image and "เลี้ยงกาแฟ" donation text; redesigned with blue background matching header, correct developer/address/contact info.
+- Pagination: replaced hardcoded `slice(0,9)` with proper per-page selector (10/20/50/100), page state, and numbered pagination controls with ellipsis. Defaults to 20/page, sorted by deadline. Page resets on any filter change.
+- All 55 Vitest tests pass; production build passes.
+- Committed and pushed to GitHub.
+
+Checks Run:
+- `npm test -- --run --pool=threads --maxWorkers=1 --no-file-parallelism` → 55 tests passed
+- `npm run build` → passed (326 kB JS, 25 kB CSS)
+
+Remaining / Needs Human:
+- URL year change (`/gov-jobs-aggregator-2026/`) requires GitHub repo rename — human action.
+- icon.ico redesign pending.
+- Notes checklist update — mark in Notes app when satisfied with live site.
+
+Automation Follow-up: 2026-05-24T09:45:00+0700
+- Ran scheduled gov-job intelligence agent for Thailand.
+- Fetched job listings from ratchakarnjobs.com (aggregator).
+- Checked OCSC official portal — redirect page only, no listings extracted.
+- Compared all discovered jobs against existing DB (66 records, latest posted 2026-05-19).
+- Inserted 12 new job records (IDs 68–79) into PostgreSQL `jobs` table; 0 duplicates skipped.
+- DB now holds 78 total job records.
+
+New Jobs Inserted (2026-05-24 run):
+| ID | Department | Positions | Salary | Deadline |
+|----|-----------|-----------|--------|----------|
+| 68 | สำนักงานป้องกันและปราบปรามการฟอกเงิน (AMLO) | 17 | 16,500 | 2026-06-09 |
+| 69 | กรมสรรพากร (พนักงานราชการ รอบใหม่) | 157 | 14,600–21,780 | 2026-06-15 |
+| 70 | กรมส่งเสริมการเกษตร (ผู้เชี่ยวชาญเฉพาะ) | 2 | 37,680 | 2026-06-09 |
+| 71 | สำนักงานประกันสังคม (เจ้าหน้าที่ รอบใหม่) | 30 | 9,400 | 2026-06-04 |
+| 72 | กรมการแพทย์ (พนักงานราชการ) | 3 | 21,780–23,600 | 2026-05-29 |
+| 73 | สำนักงานศาลยุติธรรม (นักวิชาการคอมพิวเตอร์) | - | 18,150–19,970 | 2026-06-10 |
+| 74 | กรมตรวจบัญชีสหกรณ์ | 1 | 21,780 | 2026-05-31 |
+| 75 | ธนาคารแห่งประเทศไทย (หลายตำแหน่ง) | 6+ | ตามข้อตกลง | 2026-05-31 |
+| 76 | กรมพัฒนาที่ดิน (พนักงานราชการ) | 1 | 21,780 | 2026-05-20 |
+| 77 | กรมชลประทาน (ลูกจ้างชั่วคราว) | 3 | 500 บ./วัน | 2026-05-22 |
+| 78 | กรมสรรพสามิต (พนักงานราชการ) | 3 | 13,660–21,780 | 2026-05-22 |
+| 79 | กรมการกงสุล (พนักงานจ้างเหมา) | 3 | 15,000–18,000 | 2026-05-25 |
+
+Source Reliability Notes:
+- Primary source: ratchakarnjobs.com (aggregator, reliability 7/10)
+- Official URLs extracted per job: amlo.go.th, thaijobjob.com portals, sso.go.th, bot.or.th, consular.go.th
+- OCSC job.ocsc.go.th returned redirect only; no data extracted
+- No official government API found for any source this run
 
 Automation Follow-up: 2026-05-21T09:02:09+0700
 - Re-read requested AI Team `SKILL.md`, ArNear workflow skill, project README, git state, and stale handoff notes before taking action.
@@ -291,5 +338,14 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - [x] Git committed
 - [ ] Notes checklist updated (needs human — mark in Notes app when ready)
 - [x] Summary email sent or drafted
+- [ ] ช้ History API (Browser Routing)
+- [x] ทำ paging list job 10,20,50,100 order by ที่จะหมดเขตรับสมัคร ชึ้นอันดับแรก
+- [x] ตัด footer ตรง QR Code กับ เลี้ยงกาแฟออก
+- [x] ให้ Header สีน้ำเงิน กดได้จริง
+- [x] ออกแบบ UX/UI ใหม่เพิ่มให้สวยขึ้นแต่ใช้งานง่าย
+- [ ] ออกแบบ icon.ico แล้วเปลี่ยนให้ด้วย
+
+
+
 
 By UP-Thawatchai — siseof@gmail.com

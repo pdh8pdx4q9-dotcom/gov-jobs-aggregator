@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJobs } from '../hooks/useJobs'
@@ -10,6 +10,8 @@ const SORT_OPTIONS = [
   { id: 'positions', label: 'อัตราว่างมากสุด' },
 ]
 
+const PAGE_SIZES = [10, 20, 50, 100]
+
 export default function Home() {
   const { isFav, toggle } = useFavorites()
   const [search, setSearch] = useState('')
@@ -17,17 +19,22 @@ export default function Home() {
   const [region, setRegion] = useState('all')
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
+  const [pageSize, setPageSize] = useState(20)
+  const [page, setPage] = useState(1)
 
   const { jobs: apiJobs, stats, loading, error, fromApi } = useJobs({ search, category, region, sort })
 
-  const filtered = (showClosed ? apiJobs : apiJobs.filter(j => getStatus(j.deadline) !== 'closed'))
+  const filtered = showClosed ? apiJobs : apiJobs.filter(j => getStatus(j.deadline) !== 'closed')
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
   const latestUpdateLabel = formatThaiDate(stats.latestUpdate)
+
+  useEffect(() => { setPage(1) }, [search, category, region, sort, showClosed, pageSize])
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 page-in">
       {/* Hero */}
       <div className="relative text-center mb-8 bg-gradient-to-br from-[#003f87] via-[#0055b3] to-[#1a6fd4] rounded-2xl py-8 px-6 overflow-hidden shadow-lg">
-        {/* decorative blobs */}
         <div className="absolute -top-6 -left-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute -bottom-8 -right-8 w-40 h-40 bg-[#f5a623]/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute top-2 right-10 w-16 h-16 bg-white/5 rounded-full blur-xl pointer-events-none" />
@@ -123,6 +130,19 @@ export default function Home() {
           แสดงที่ปิดรับแล้ว
         </label>
 
+        <div className="flex items-center gap-1.5 text-xs text-gray-500">
+          <span>แสดง</span>
+          <select
+            value={pageSize}
+            onChange={e => setPageSize(Number(e.target.value))}
+            className="input-field w-auto py-1 text-xs"
+          >
+            {PAGE_SIZES.map(n => (
+              <option key={n} value={n}>{n} รายการ</option>
+            ))}
+          </select>
+        </div>
+
         <span className="ml-auto flex items-center gap-2 text-xs text-gray-400">
           {loading ? '⏳ กำลังโหลด...' : `${filtered.length} ตำแหน่ง`}
           {fromApi && !loading && <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">🗄️ DB</span>}
@@ -150,7 +170,7 @@ export default function Home() {
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.slice(0, 9).map(job => (
+            {paginated.map(job => (
               <JobCard
                 key={job.id}
                 job={job}
@@ -160,27 +180,54 @@ export default function Home() {
             ))}
           </div>
 
-          {filtered.length > 9 && (
-            <>
-              {/* Mid-page ad */}
-              <div className="my-6 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 flex items-center justify-center gap-3 py-3 px-4 text-amber-600 text-xs cursor-pointer hover:bg-amber-50 transition-colors group">
-                <span className="text-lg">📢</span>
-                <div className="text-center">
-                  <p className="font-medium group-hover:text-amber-700">พื้นที่โฆษณา — สนใจลงโฆษณาติดต่อ siseof@gmail.com</p>
-                </div>
-                <span className="ml-auto bg-amber-200 text-amber-700 text-[10px] px-2 py-0.5 rounded font-medium">AD</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filtered.slice(9).map(job => (
-                  <JobCard
-                    key={job.id}
-                    job={job}
-                    isFav={isFav(job.id)}
-                    onToggleFav={toggle}
-                  />
-                ))}
-              </div>
-            </>
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="mt-8 flex items-center justify-center gap-2 flex-wrap">
+              <button
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                ← ก่อนหน้า
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 2)
+                .reduce((acc, p, idx, arr) => {
+                  if (idx > 0 && p - arr[idx - 1] > 1) acc.push('…')
+                  acc.push(p)
+                  return acc
+                }, [])
+                .map((item, idx) =>
+                  item === '…' ? (
+                    <span key={`ellipsis-${idx}`} className="px-2 text-gray-400 text-sm">…</span>
+                  ) : (
+                    <button
+                      key={item}
+                      onClick={() => setPage(item)}
+                      className={`min-w-[36px] px-3 py-1.5 rounded-lg text-sm border transition-colors ${
+                        item === page
+                          ? 'bg-thai-blue text-white border-thai-blue'
+                          : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+
+              <button
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                className="px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                ถัดไป →
+              </button>
+
+              <span className="text-xs text-gray-400 ml-2">
+                หน้า {page}/{totalPages} ({filtered.length} รายการ)
+              </span>
+            </div>
           )}
         </>
       )}
