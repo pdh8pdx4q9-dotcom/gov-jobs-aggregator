@@ -17,7 +17,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - SEO metadata foundation และ admin ads management foundation พร้อมใช้งานใน frontend แล้ว
 - Admin ads มี JWT-protected backend CRUD + PostgreSQL schema พร้อม frontend API/localStorage fallback
 - Admin login แยกหน้า `/admin/login` แล้ว และ `/admin/ads` ถูก protect ด้วย admin session
-- Admin session ตรวจ JWT expiry แล้ว ล้าง token หมดอายุอัตโนมัติ และแจ้งให้ login ใหม่
+- Admin session ตรวจ JWT expiry แล้ว รองรับ refresh-token rotation และล้าง session เมื่อ refresh ไม่ผ่าน
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
 - Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
@@ -70,7 +70,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เติม source-specific parser สำหรับแหล่งที่ยัง fallback ไป `official_source`
 - รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
-- เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
+- ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
 - ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
 - เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)
@@ -95,6 +95,29 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-27 02:04 +07
+
+Automation Follow-up: Admin Refresh Tokens
+
+- Read README/TODO/git state and continued `gov-jobs-aggregator` because refresh-token flow was the clearest remaining code task that did not need external credentials.
+- Added backend admin refresh sessions with random refresh tokens, SHA-256 hashed in-memory storage, one-time rotation, expiry checks, and logout revocation.
+- Added `/api/admin/refresh` and `/api/admin/logout`; `/api/admin/login` now returns both access and refresh tokens.
+- Updated frontend admin auth to store refresh tokens separately, refresh expired access tokens before admin ads calls, retry once after API `401`, and revoke refresh token on logout.
+- Added tests for refresh-token rotation/reuse rejection, expired refresh tokens, expired access-token refresh, and 401 retry.
+
+Checks Run:
+- `npm test -- --run src/test/ads.test.js src/test/adminAdsServer.test.js` -> 20 tests passed
+- `npm test -- --run` -> 93 tests passed (15 files)
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Manual browser QA remains blocked by `listen EPERM` on `127.0.0.1:5173` in sandbox.
+- Push local commits after DNS/network access to GitHub is available.
+- Live PostgreSQL smoke test for admin credentials still needs a machine with DB access.
+
+---
 
 Date: 2026-05-26 23:03 +07
 

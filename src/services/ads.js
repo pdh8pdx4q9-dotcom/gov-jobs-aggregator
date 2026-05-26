@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'gov-jobs-admin-ads'
 const TOKEN_KEY = 'gov-jobs-admin-token'
+const REFRESH_TOKEN_KEY = 'gov-jobs-admin-refresh-token'
 const SESSION_KEY = 'gov-jobs-admin-session'
 const SESSION_EXPIRED_KEY = 'gov-jobs-admin-session-expired'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
@@ -52,7 +53,8 @@ export function saveAds(ads) {
 export function getAdminToken() {
   const token = localStorage.getItem(TOKEN_KEY) || ''
   if (token && isJwtExpired(token)) {
-    expireAdminSession()
+    localStorage.removeItem(TOKEN_KEY)
+    if (!localStorage.getItem(REFRESH_TOKEN_KEY)) expireAdminSession()
     return ''
   }
   return token
@@ -72,6 +74,14 @@ export function saveAdminToken(token) {
   }
 }
 
+export function saveAdminRefreshToken(refreshToken) {
+  if (refreshToken) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+  } else {
+    localStorage.removeItem(REFRESH_TOKEN_KEY)
+  }
+}
+
 export function getAdminMode() {
   const mode = localStorage.getItem(SESSION_KEY)
   if (mode === 'api' && getAdminToken()) return 'api'
@@ -85,12 +95,14 @@ export function hasAdminSession() {
 
 export function startLocalAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.setItem(SESSION_KEY, 'local')
   localStorage.removeItem(SESSION_EXPIRED_KEY)
 }
 
 export function clearAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.removeItem(SESSION_KEY)
   localStorage.removeItem(SESSION_EXPIRED_KEY)
 }
@@ -110,7 +122,20 @@ export async function loginAdmin(credentials) {
   if (!response.ok) throw new Error('Login failed')
   const data = await response.json()
   saveAdminToken(data.token)
+  saveAdminRefreshToken(data.refreshToken)
   return data.token
+}
+
+export async function logoutAdmin() {
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY) || ''
+  if (refreshToken) {
+    await fetch(`${API_BASE_URL}/api/admin/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    }).catch(() => {})
+  }
+  clearAdminSession()
 }
 
 export async function fetchAdminAds() {
@@ -207,17 +232,15 @@ function today() {
 }
 
 async function apiRequest(path, options = {}) {
-  const token = getAdminToken()
+  const token = await getAuthorizedToken()
   if (!token) throw new Error('Admin token is missing')
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...options.headers,
-    },
-  })
+  let response = await fetchWithToken(path, options, token)
+
+  if (response.status === 401) {
+    const refreshedToken = await refreshAdminSession()
+    if (refreshedToken) response = await fetchWithToken(path, options, refreshedToken)
+  }
 
   if (response.status === 204) return null
   if (response.status === 401) {
@@ -226,6 +249,44 @@ async function apiRequest(path, options = {}) {
   }
   if (!response.ok) throw new Error(`Admin ads API failed: ${response.status}`)
   return response.json()
+}
+
+async function fetchWithToken(path, options, token) {
+  return fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...options.headers,
+    },
+  })
+}
+
+async function getAuthorizedToken() {
+  const token = getAdminToken()
+  if (token) return token
+  return refreshAdminSession()
+}
+
+async function refreshAdminSession() {
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY) || ''
+  if (!refreshToken) return ''
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+    if (!response.ok) throw new Error('Refresh failed')
+    const data = await response.json()
+    saveAdminToken(data.token)
+    saveAdminRefreshToken(data.refreshToken)
+    return data.token || ''
+  } catch {
+    expireAdminSession()
+    return ''
+  }
 }
 
 export function getActiveAds(placement) {
@@ -261,6 +322,7 @@ function isAllowedTargetUrl(value) {
 
 function expireAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.removeItem(SESSION_KEY)
   localStorage.setItem(SESSION_EXPIRED_KEY, 'true')
 }

@@ -1,5 +1,8 @@
 const crypto = require('crypto')
 
+const refreshSessions = new Map()
+const DEFAULT_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
+
 function base64Url(input) {
   return Buffer.from(input)
     .toString('base64')
@@ -79,8 +82,58 @@ function requireAdminAuth(req, res, next) {
   return next()
 }
 
+function createRefreshSession(subject, ttlSeconds = DEFAULT_REFRESH_TTL_SECONDS) {
+  const refreshToken = crypto.randomBytes(32).toString('base64url')
+  const tokenHash = hashToken(refreshToken)
+  const now = Math.floor(Date.now() / 1000)
+
+  refreshSessions.set(tokenHash, {
+    sub: subject,
+    exp: now + ttlSeconds,
+  })
+
+  return refreshToken
+}
+
+function rotateRefreshSession(refreshToken, ttlSeconds = DEFAULT_REFRESH_TTL_SECONDS) {
+  const session = consumeRefreshSession(refreshToken)
+  if (!session) return null
+  return {
+    sub: session.sub,
+    refreshToken: createRefreshSession(session.sub, ttlSeconds),
+  }
+}
+
+function revokeRefreshSession(refreshToken) {
+  if (!refreshToken) return false
+  return refreshSessions.delete(hashToken(refreshToken))
+}
+
+function clearRefreshSessions() {
+  refreshSessions.clear()
+}
+
+function consumeRefreshSession(refreshToken) {
+  if (!refreshToken) return null
+
+  const tokenHash = hashToken(refreshToken)
+  const session = refreshSessions.get(tokenHash)
+  refreshSessions.delete(tokenHash)
+
+  if (!session || session.exp <= Math.floor(Date.now() / 1000)) return null
+  return session
+}
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex')
+}
+
 module.exports = {
   signJwt,
   verifyJwt,
   requireAdminAuth,
+  createRefreshSession,
+  rotateRefreshSession,
+  revokeRefreshSession,
+  clearRefreshSessions,
 }

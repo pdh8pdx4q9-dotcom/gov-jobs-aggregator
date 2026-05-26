@@ -23,8 +23,24 @@
 - [x] ต่อ public ad rendering/tracking จาก `admin_ads`
 - [x] เพิ่ม expiry handling สำหรับ JWT session และล้าง session หมดอายุอัตโนมัติ
 - [x] ต่อ dynamic sitemap/detail route export จาก canonical data source
-- [ ] เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
+- [x] เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
 - [ ] ทำ live smoke test กับ PostgreSQL และ admin credentials จริง
+
+## Session Summary — 2026-05-27 02:04 +07
+
+- [x] อ่าน README.md, TODO.md, automation memory และ git status ก่อนเริ่มงาน
+- [x] เลือกงาน `gov-jobs-aggregator` เพราะ refresh-token flow เป็น TODO ที่ยัง code ได้โดยไม่ต้องใช้ credential ภายนอก
+- [x] เพิ่ม refresh session ฝั่ง backend: random token, hash storage, one-time rotation, expiry check และ logout revocation
+- [x] เพิ่ม `/api/admin/refresh` และ `/api/admin/logout`; login response ส่งทั้ง access token และ refresh token
+- [x] อัปเดต frontend admin auth ให้ refresh access token ก่อนโหลด admin ads และ retry หนึ่งครั้งเมื่อ API ตอบ `401`
+- [x] อัปเดต logout ให้ revoke refresh token ก่อนล้าง local session
+- [x] เพิ่ม tests สำหรับ refresh token rotation/reuse rejection, expired refresh token, expired access token refresh และ 401 retry
+- [x] Verified `npm test -- --run src/test/ads.test.js src/test/adminAdsServer.test.js`
+- [x] Verified `npm test -- --run`
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [ ] Commit local changes
+- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้
 
 ## Session Summary — 2026-05-26 23:03 +07
 

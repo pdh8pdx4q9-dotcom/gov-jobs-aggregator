@@ -3,7 +3,13 @@ const express = require('express')
 const cors = require('cors')
 const { Pool } = require('pg')
 const { withCanonicalApplyUrl } = require('./jobLinks')
-const { signJwt, requireAdminAuth } = require('./adminAuth')
+const {
+  createRefreshSession,
+  requireAdminAuth,
+  revokeRefreshSession,
+  rotateRefreshSession,
+  signJwt,
+} = require('./adminAuth')
 const { mapDbAd, validateAdPayload } = require('./adminAds')
 
 const app = express()
@@ -34,7 +40,28 @@ app.post('/api/admin/login', (req, res) => {
   }
 
   const token = signJwt({ sub: username, role: 'admin' }, process.env.JWT_SECRET)
-  res.json({ token })
+  const refreshToken = createRefreshSession(username)
+  res.json({ token, refreshToken })
+})
+
+app.post('/api/admin/refresh', (req, res) => {
+  const { refreshToken = '' } = req.body || {}
+
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({ error: 'Admin auth is not configured' })
+  }
+
+  const refreshed = rotateRefreshSession(refreshToken)
+  if (!refreshed) return res.status(401).json({ error: 'Invalid refresh token' })
+
+  const token = signJwt({ sub: refreshed.sub, role: 'admin' }, process.env.JWT_SECRET)
+  res.json({ token, refreshToken: refreshed.refreshToken })
+})
+
+app.post('/api/admin/logout', (req, res) => {
+  const { refreshToken = '' } = req.body || {}
+  revokeRefreshSession(refreshToken)
+  res.status(204).end()
 })
 
 // GET /api/jobs  — search, filter, sort

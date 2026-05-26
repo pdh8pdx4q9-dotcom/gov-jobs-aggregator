@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   consumeAdminSessionExpired,
+  fetchAdminAds,
   getActiveAds,
   getAdminMode,
   getAdminToken,
   loadAds,
   saveAds,
+  saveAdminRefreshToken,
   saveAdminToken,
   trackClick,
   trackImpression,
@@ -21,6 +23,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 const baseAd = {
@@ -136,5 +140,60 @@ describe('admin session expiry', () => {
 
     expect(getAdminMode()).toBe('local')
     expect(consumeAdminSessionExpired()).toBe(false)
+  })
+
+  it('refreshes an expired access token before loading admin ads', async () => {
+    saveAdminToken(unsignedJwt({ sub: 'admin', role: 'admin', exp: 1770000000 }))
+    saveAdminRefreshToken('refresh-one')
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          token: unsignedJwt({ sub: 'admin', role: 'admin', exp: 1780000000 }),
+          refreshToken: 'refresh-two',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ads: [baseAd] }),
+      }))
+
+    const ads = await fetchAdminAds()
+
+    expect(ads).toHaveLength(1)
+    expect(localStorage.getItem('gov-jobs-admin-refresh-token')).toBe('refresh-two')
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      'http://localhost:4000/api/admin/refresh',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: 'refresh-one' }),
+      }),
+    )
+  })
+
+  it('retries once with a refreshed token after a 401 response', async () => {
+    saveAdminToken(unsignedJwt({ sub: 'admin', role: 'admin', exp: 1780000000 }))
+    saveAdminRefreshToken('refresh-one')
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          token: unsignedJwt({ sub: 'admin', role: 'admin', exp: 1780000000 }),
+          refreshToken: 'refresh-two',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ads: [baseAd] }),
+      }))
+
+    const ads = await fetchAdminAds()
+
+    expect(ads).toHaveLength(1)
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
 })

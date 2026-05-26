@@ -7,9 +7,9 @@ import {
   deleteAdminAd,
   fetchAdminAds,
   getPlacementLabel,
-  clearAdminSession,
   getAdminMode,
   loadAds,
+  logoutAdmin,
   normalizeAd,
   saveAds,
   startLocalAdminSession,
@@ -128,8 +128,8 @@ export default function AdminAds() {
     setMode('local')
   }
 
-  function logout() {
-    clearAdminSession()
+  async function logout() {
+    await logoutAdmin()
     navigate('/admin/login', { replace: true })
   }
 

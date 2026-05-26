@@ -2,7 +2,13 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { signJwt, verifyJwt } = require('../../server/adminAuth')
+const {
+  clearRefreshSessions,
+  createRefreshSession,
+  rotateRefreshSession,
+  signJwt,
+  verifyJwt,
+} = require('../../server/adminAuth')
 const { validateAdPayload } = require('../../server/adminAds')
 
 describe('server admin ads helpers', () => {
@@ -30,5 +36,22 @@ describe('server admin ads helpers', () => {
     expect(errors.targetUrl).toBe('Target URL must be https:// or mailto:')
     expect(errors.imageUrl).toBe('Image URL must use https://')
     expect(errors.endsAt).toBe('End date must not be before start date')
+  })
+
+  it('rotates refresh tokens and rejects reuse', () => {
+    clearRefreshSessions()
+    const refreshToken = createRefreshSession('admin', 60)
+    const rotated = rotateRefreshSession(refreshToken, 60)
+
+    expect(rotated.sub).toBe('admin')
+    expect(rotated.refreshToken).not.toBe(refreshToken)
+    expect(rotateRefreshSession(refreshToken, 60)).toBeNull()
+  })
+
+  it('rejects expired refresh tokens', () => {
+    clearRefreshSessions()
+    const refreshToken = createRefreshSession('admin', -1)
+
+    expect(rotateRefreshSession(refreshToken, 60)).toBeNull()
   })
 })
