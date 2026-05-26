@@ -39,6 +39,8 @@
 - [x] Verified `npm test -- --run`
 - [x] Verified `npm run lint`
 - [x] Verified `npm run build`
+- [x] Commit local changes: `047e4a2 feat: generate dynamic sitemap`
+- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`)
 
 ## Session Summary — 2026-05-26 15:03 +07
 

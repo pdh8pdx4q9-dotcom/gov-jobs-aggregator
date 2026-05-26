@@ -112,9 +112,12 @@ Checks Run:
 - `npm test -- --run` -> 89 tests passed (15 files)
 - `npm run lint` -> passed
 - `npm run build` -> passed
+- `git commit -m "feat: generate dynamic sitemap"` -> `047e4a2`
+- `git push origin main` -> blocked (`Could not resolve host: github.com`)
 
 Blocked / Needs Human:
 - Manual browser QA remains blocked by `listen EPERM` on `127.0.0.1:5173` in sandbox.
+- Push this commit after DNS/network access to GitHub is available.
 - Facebook comments feature requires a real FB App ID.
 - Live PostgreSQL smoke test for admin credentials needs a machine with DB access.
 
