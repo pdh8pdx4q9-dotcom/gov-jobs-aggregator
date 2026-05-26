@@ -18,6 +18,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Admin ads มี JWT-protected backend CRUD + PostgreSQL schema พร้อม frontend API/localStorage fallback
 - Admin login แยกหน้า `/admin/login` แล้ว และ `/admin/ads` ถูก protect ด้วย admin session
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
+- Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
 ## Production Modules
@@ -54,6 +55,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม tests สำหรับ admin ads interactions และ SEO metadata
 - เพิ่ม JWT admin login, protected admin ads CRUD API, `admin_ads` schema, และ admin UI API fallback
 - เพิ่มหน้า `/admin/login`, protected admin ads route, local fallback session, logout/switch account flow, และ tests สำหรับ admin session
+- เพิ่ม expired job card state: พื้นหลังสีแดง, badge `หมดเขตรับสมัครแล้ว`, และข้อความ `หมดเขต xxxxxxx รับสมัครแล้ว`
 
 ## Next Phase
 
@@ -63,6 +65,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ต่อ public ad rendering/tracking จาก `admin_ads` table
 - เพิ่ม JWT expiry/refresh handling และ live smoke test สำหรับ `/admin/login`
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
+- เพิ่ม Facebook comment/login ในหน้า detail และ PDF embed สำหรับประกาศรับสมัครที่เป็นเอกสาร PDF
 
 ## Commands
 
@@ -82,6 +85,24 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-26 10:04 +07
+
+Automation Follow-up: Expired Job Card UX
+- Read README/TODO/git state and continued `gov-jobs-aggregator` because `TODO.md` had new job-detail UX items and the repo had uncommitted crawl artifacts.
+- Implemented red expired job card state in `JobCard`: closed jobs now use `data-status="closed"`, red card styling, `หมดเขตรับสมัครแล้ว` badge, and `หมดเขต xxxxxxx รับสมัครแล้ว` deadline copy.
+- Reworked `TODO.md` back into a checkbox plan while preserving the user-added ideas for Facebook comments, PDF display, and prep/interview/HR articles.
+- Left the scheduled crawl artifact `server/crawl-2026-05-26b.js` in place for commit because it documents the latest data collection run.
+
+Checks Run:
+- `npm test -- --run src/test/JobCard.test.jsx` -> 15 tests passed
+- `npm test -- --run` -> 57 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Manual browser QA is blocked in this sandbox by `listen EPERM` on `127.0.0.1:5173`.
+- `git push` is blocked in this sandbox because DNS cannot resolve `github.com`; local `main` is ahead of `origin/main`.
 
 Date: 2026-05-26 09:05 +07
 
@@ -331,6 +352,30 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - Fix: changed Vite `base` from hardcoded `/gov-jobs-aggregator/` to `process.env.VITE_BASE_URL || '/'` so Vercel root deploys load assets correctly.
 - Fix: added `vercel.json` with Vite build settings and SPA rewrite to `index.html`.
 - GitHub Pages deploys should set `VITE_BASE_URL=/gov-jobs-aggregator/` when building.
+
+### Automation Follow-up: 2026-05-26 (scheduled task — second run)
+
+**Gov Job Intelligence Agent — Daily Crawl (afternoon batch)**
+
+Sources crawled:
+- ratchakarnjobs.com, jobthai108.com, job-108.com, kruwandee.com, bangkokbiznews.com
+
+DB state before run: 82 records
+
+New Jobs Inserted (2026-05-26b run — 2 records):
+
+| ID | Department | Positions | Salary | Deadline | Type |
+|----|-----------|-----------|--------|----------|------|
+| 84 | กรมป้องกันและบรรเทาสาธารณภัย | 217 | 13,920–19,970 | 2026-05-27 🔥 | ข้าราชการ |
+| 85 | สำนักงานตำรวจแห่งชาติ (นายสิบสายอำนวยการ/พิสูจน์หลักฐาน) | 900 | 8,610+เบี้ยต่างๆ | 2026-06-16 | ข้าราชการตำรวจ |
+
+Skipped (already in DB or expired): ป.ป.ช. 227 อัตรา (deadline May 9 — expired), กทม. 121 อัตรา (deadline April 27 — expired), สาธารณสุข 243 อัตรา (already ID 52), กรมปศุสัตว์ (expired), กรมสนับสนุนบริการสุขภาพ (deadline May 15 — expired), กรมส่งเสริมการเกษตร พนักงานราชการ (already ID 70)
+
+API Detection: ไม่พบ official government API ใหม่ — ทุก source ยังเป็น HTML aggregator
+
+DB now: 84 total records | Crawl duration: 69ms
+
+⚠️ Urgent: กรมป้องกันและบรรเทาสาธารณภัย 217 อัตรา — ปิดรับสมัคร 27 พ.ค. 2569 (พรุ่งนี้!)
 
 ### Automation Follow-up: 2026-05-26 09:45 +07 (scheduled task)
 

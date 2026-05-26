@@ -97,7 +97,10 @@ describe('JobCard', () => {
         <JobCard job={closedJob} isFav={false} onToggleFav={vi.fn()} />
       </MemoryRouter>
     )
-    expect(screen.getByText('ปิดรับแล้ว')).toBeInTheDocument()
+    expect(screen.getByText('หมดเขตรับสมัครแล้ว')).toBeInTheDocument()
+    expect(screen.getByText(/หมดเขต 1 เม.ย. 69 รับสมัครแล้ว/)).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveAttribute('data-status', 'closed')
+    expect(screen.getByRole('article')).toHaveClass('bg-red-50')
   })
 
   it('shows 🔥 Hot badge when job.hot=true', () => {

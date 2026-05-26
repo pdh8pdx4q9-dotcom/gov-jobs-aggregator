@@ -14,7 +14,7 @@ const CAT_COLORS = {
 function StatusBadge({ deadline }) {
   const status = getStatus(deadline)
   const days = getDaysLeft(deadline)
-  if (status === 'closed') return <span className="tag-closed">ปิดรับแล้ว</span>
+  if (status === 'closed') return <span className="tag-closed">หมดเขตรับสมัครแล้ว</span>
   if (status === 'soon') return <span className="tag-soon">⚡ เหลือ {days} วัน</span>
   return <span className="tag-open">เปิดรับ {days} วัน</span>
 }
@@ -22,10 +22,22 @@ function StatusBadge({ deadline }) {
 export default function JobCard({ job, isFav, onToggleFav }) {
   const cat = CATEGORIES.find(c => c.id === job.category)
   const colors = CAT_COLORS[job.category] || { bg: 'bg-white', border: 'border-l-gray-300', icon: 'bg-gray-100' }
+  const status = getStatus(job.deadline)
+  const isClosed = status === 'closed'
+  const deadlineText = new Date(job.deadline).toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+    year: '2-digit',
+  })
 
   return (
     <article
-      className={`card border-l-4 ${colors.border} hover:shadow-md transition-shadow group relative overflow-hidden`}
+      data-status={status}
+      className={`card border-l-4 ${
+        isClosed
+          ? 'bg-red-50 border-red-200 border-l-red-600'
+          : colors.border
+      } hover:shadow-md transition-shadow group relative overflow-hidden`}
     >
       <Link
         to={`/job/${job.id}`}
@@ -44,14 +56,14 @@ export default function JobCard({ job, isFav, onToggleFav }) {
           {cat?.icon || '🏛️'}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-gray-900 group-hover:text-thai-blue transition-colors block leading-tight">
+          <p className={`font-semibold ${isClosed ? 'text-red-950' : 'text-gray-900 group-hover:text-thai-blue'} transition-colors block leading-tight`}>
             {job.title}
           </p>
-          <p className="text-sm text-gray-500 mt-0.5 truncate">{job.department}</p>
+          <p className={`text-sm mt-0.5 truncate ${isClosed ? 'text-red-700' : 'text-gray-500'}`}>{job.department}</p>
         </div>
       </div>
 
-      <div className="relative z-10 pointer-events-none grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-gray-500 mb-3">
+      <div className={`relative z-10 pointer-events-none grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-3 ${isClosed ? 'text-red-800' : 'text-gray-500'}`}>
         <span className="flex items-center gap-1">
           <span>📍</span> {job.location}
         </span>
@@ -69,7 +81,9 @@ export default function JobCard({ job, isFav, onToggleFav }) {
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="pointer-events-none flex items-center gap-2">
           <StatusBadge deadline={job.deadline} />
-          <span className="text-xs text-gray-400">หมดเขต {new Date(job.deadline).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}</span>
+          <span className={`text-xs ${isClosed ? 'font-medium text-red-700' : 'text-gray-400'}`}>
+            {isClosed ? `หมดเขต ${deadlineText} รับสมัครแล้ว` : `หมดเขต ${deadlineText}`}
+          </span>
         </div>
         <button
           onClick={() => onToggleFav(job.id)}
