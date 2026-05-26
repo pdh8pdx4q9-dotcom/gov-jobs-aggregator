@@ -18,6 +18,10 @@ const ROUTE_META = {
     title: 'แจ้งเตือนงานราชการ | รวมงานราชการไทย',
     description: 'ตั้งค่าความสนใจเพื่อเตรียมรับการแจ้งเตือนตำแหน่งงานราชการที่ตรงกับพื้นที่และคุณสมบัติของคุณ',
   },
+  '/articles': {
+    title: 'บทความเตรียมสมัครงานราชการ | รวมงานราชการไทย',
+    description: 'รวมบทความแนวทางเตรียมตัวสมัครงานราชการ เทคนิคสอบสัมภาษณ์ และจิตวิทยา HR สำหรับผู้ที่ต้องการทำงานราชการ',
+  },
   '/admin/ads': {
     title: 'จัดการโฆษณา | รวมงานราชการไทย',
     description: 'หน้าแอดมินสำหรับเตรียมจัดการตำแหน่งโฆษณา แคมเปญ และสถานะการแสดงผลในเว็บรวมงานราชการไทย',
@@ -25,7 +29,17 @@ const ROUTE_META = {
   },
 }
 
-export function buildSeoMeta(pathname = '/', job = null) {
+export function buildSeoMeta(pathname = '/', job = null, article = null) {
+  if (article) {
+    return {
+      title: `${article.title} | รวมงานราชการไทย`,
+      description: article.summary,
+      canonicalPath: `/articles/${article.slug}`,
+      type: 'article',
+      robots: 'index,follow',
+    }
+  }
+
   if (job) {
     const title = `${job.title} - ${job.department} | รวมงานราชการไทย`
     return {

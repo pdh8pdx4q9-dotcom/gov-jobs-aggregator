@@ -4,9 +4,10 @@ import { buildSeoMeta, toCanonicalUrl } from '../utils/seo'
 
 const SITE_NAME = 'รวมงานราชการไทย'
 
-export default function SEOHead({ job = null }) {
-  const { pathname } = useLocation()
-  const meta = buildSeoMeta(pathname, job)
+export default function SEOHead({ job = null, article = null, pathname: pathnameProp }) {
+  const location = useLocation()
+  const pathname = pathnameProp ?? location.pathname
+  const meta = buildSeoMeta(pathname, job, article)
 
   useEffect(() => {
     document.documentElement.lang = 'th'

@@ -40,6 +40,7 @@ export default function Header() {
         <nav className="flex items-center gap-1 overflow-x-auto">
           {navLink('/', 'งานทั้งหมด')}
           {navLink('/favorites', '★ Wishlist', favCount)}
+          {navLink('/articles', 'บทความ')}
           {navLink('/sources', 'แหล่งสมัคร')}
           {navLink('/notify', '🔔 แจ้งเตือน')}
           {isAdmin ? navLink('/admin/ads', '⚙️ Ads') : navLink('/admin/login', 'Admin')}

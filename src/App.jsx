@@ -7,6 +7,8 @@ import JobDetail from './pages/JobDetail'
 import Favorites from './pages/Favorites'
 import Sources from './pages/Sources'
 import Notify from './pages/Notify'
+import Articles from './pages/Articles'
+import ArticleDetail from './pages/ArticleDetail'
 import AdminAds from './pages/AdminAds'
 import AdminLogin from './pages/AdminLogin'
 import { hasAdminSession } from './services/ads'
@@ -24,6 +26,8 @@ export default function App() {
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/sources" element={<Sources />} />
             <Route path="/notify" element={<Notify />} />
+            <Route path="/articles" element={<Articles />} />
+            <Route path="/articles/:slug" element={<ArticleDetail />} />
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/ads" element={<RequireAdmin><AdminAds /></RequireAdmin>} />
           </Routes>
