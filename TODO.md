@@ -18,8 +18,8 @@
 
 ## Next Ideas
 
-- [ ] กดเข้าไปในหน้า detail ให้ user สามารถ comment แสดงความคิดเห็นได้ผ่าน Facebook login
-- [ ] เพิ่มบทความ การเตรียมตัวการสมัครงาน / วิธีสอบสัมภาษณ์ / จิตวิทยาสำหรับ HR เพื่อคัดคนเข้างาน
+- [ ] กดเข้าไปในหน้า detail ให้ user สามารถ comment แสดงความคิดเห็นได้ผ่าน Facebook login (ต้องมี FB App ID จริงจากผู้ใช้)
+- [x] เพิ่มบทความ การเตรียมตัวการสมัครงาน / วิธีสอบสัมภาษณ์ / จิตวิทยาสำหรับ HR เพื่อคัดคนเข้างาน
 - [x] ต่อ public ad rendering/tracking จาก `admin_ads`
 - [x] เพิ่ม expiry handling สำหรับ JWT session และล้าง session หมดอายุอัตโนมัติ
 - [ ] เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint

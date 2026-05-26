@@ -60,6 +60,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม expiry-aware admin session handling สำหรับ JWT และ cleanup เมื่อ API ตอบ 401
 - เพิ่ม expired job card state: พื้นหลังสีแดง, badge `หมดเขตรับสมัครแล้ว`, และข้อความ `หมดเขต xxxxxxx รับสมัครแล้ว`
 - เพิ่ม PDF document helper และ PDF embed ในหน้า job detail สำหรับประกาศรับสมัครที่เป็นไฟล์ PDF
+- เพิ่ม `/articles` และ `/articles/:slug` — 3 บทความ SEO ภาษาไทย (เตรียมสมัครงาน, เทคนิคสัมภาษณ์, จิตวิทยา HR)
 
 ## Next Phase
 
@@ -70,8 +71,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
-- เพิ่ม Facebook comment/login ในหน้า detail
-- เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR สำหรับผู้สมัคร
+- เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)
+- ~~เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR~~ ✅ done 2026-05-26
 
 ## Commands
 
@@ -91,6 +92,32 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-26 15:04 +07
+
+Automation Follow-up: Articles Feature
+
+- Pushed 2 previously unpushed commits (PDF documents + admin session expiry) to GitHub.
+- Added `src/data/articles.js` with 3 full Thai SEO articles: เตรียมสมัครงาน, เทคนิคสัมภาษณ์, จิตวิทยา HR.
+- Added `/articles` list page and `/articles/:slug` detail page with back-navigation.
+- Added "บทความ" nav link in Header.
+- Extended `buildSeoMeta()` and `SEOHead` to support article-level og:title/description/canonical.
+- Added 12 unit tests covering data integrity, list rendering, detail rendering, and 404 state.
+
+Checks Run:
+- `npm test -- --run src/test/articles.test.jsx` → 12 tests passed
+- `npm test -- --run` → 87 tests passed (14 files)
+- `npm run lint` → passed
+- `npm run build` → passed
+- `git push origin main` → pushed (956b81d)
+
+Blocked / Needs Human:
+- Manual browser QA blocked by `listen EPERM` on `127.0.0.1:5173` in sandbox.
+- Facebook comments feature requires a real FB App ID.
+- Live PostgreSQL smoke test for admin credentials needs a machine with DB access.
+- Deploy Vercel — connect repo in Vercel dashboard or use the existing GitHub Actions workflow.
+
+---
 
 Date: 2026-05-26 15:03 +07
 
