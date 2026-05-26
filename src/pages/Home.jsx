@@ -3,6 +3,7 @@ import { CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJobs } from '../hooks/useJobs'
 import JobCard from '../components/JobCard'
+import PublicAd from '../components/PublicAd'
 
 const SORT_OPTIONS = [
   { id: 'deadline', label: 'หมดเขตใกล้สุด' },
@@ -79,15 +80,8 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Ad Banner */}
-      <div className="mb-5 rounded-xl border-2 border-dashed border-gray-200 bg-white/60 flex items-center justify-center gap-3 py-3 px-4 text-gray-400 text-xs hover:border-thai-gold hover:bg-yellow-50/40 transition-colors group cursor-pointer">
-        <span className="text-lg">📢</span>
-        <div className="text-center">
-          <p className="font-medium text-gray-500 group-hover:text-thai-gold transition-colors">พื้นที่โฆษณา</p>
-          <p>ติดต่อลงโฆษณา: siseof@gmail.com</p>
-        </div>
-        <span className="ml-auto bg-gray-100 group-hover:bg-yellow-100 text-gray-400 group-hover:text-thai-gold text-[10px] px-2 py-0.5 rounded font-medium transition-colors">AD</span>
-      </div>
+      {/* Ad Banner — home_top */}
+      <PublicAd placement="home_top" />
 
       {/* Search */}
       <div className="mb-4" ref={searchRef}>
@@ -200,6 +194,9 @@ export default function Home() {
               />
             ))}
           </div>
+
+          {/* Ad Banner — home_middle */}
+          <PublicAd placement="home_middle" className="mt-6 mb-2" />
 
           {/* Pagination */}
           {totalPages > 1 && (

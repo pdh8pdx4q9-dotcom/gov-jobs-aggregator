@@ -205,6 +205,33 @@ async function apiRequest(path, options = {}) {
   return response.json()
 }
 
+export function getActiveAds(placement) {
+  const todayStr = new Date().toISOString().slice(0, 10)
+  return loadAds().filter(
+    ad =>
+      ad.placement === placement &&
+      ad.status === 'active' &&
+      ad.startsAt <= todayStr &&
+      (!ad.endsAt || ad.endsAt >= todayStr)
+  )
+}
+
+export function trackImpression(adId) {
+  const ads = loadAds()
+  const idx = ads.findIndex(a => a.id === adId)
+  if (idx === -1) return
+  ads[idx] = { ...ads[idx], impressions: (ads[idx].impressions || 0) + 1 }
+  saveAds(ads)
+}
+
+export function trackClick(adId) {
+  const ads = loadAds()
+  const idx = ads.findIndex(a => a.id === adId)
+  if (idx === -1) return
+  ads[idx] = { ...ads[idx], clicks: (ads[idx].clicks || 0) + 1 }
+  saveAds(ads)
+}
+
 function isAllowedTargetUrl(value) {
   return value.startsWith('https://') || value.startsWith('mailto:')
 }

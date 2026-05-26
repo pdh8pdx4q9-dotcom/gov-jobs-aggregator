@@ -5,6 +5,7 @@ import { useJob } from '../hooks/useJob'
 import { useJobs } from '../hooks/useJobs'
 import { getApplyUrl } from '../utils/jobLinks'
 import SEOHead from '../components/SEOHead'
+import PublicAd from '../components/PublicAd'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -168,6 +169,9 @@ export default function JobDetail() {
           ⚠️ กรุณาตรวจสอบรายละเอียดและเงื่อนไขกับหน่วยงานต้นสังกัดก่อนสมัคร
         </p>
       </div>
+
+      {/* Ad Banner — detail_sidebar */}
+      <PublicAd placement="detail_sidebar" />
 
       {/* Related */}
       <div>
