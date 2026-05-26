@@ -62,7 +62,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - รัน `npm --prefix server run audit:apply:strict` บนเครื่องหรือ runner ที่เข้าถึง PostgreSQL จริงได้
 - เติม source-specific parser สำหรับแหล่งที่ยัง fallback ไป `official_source`
 - รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
-- ต่อ public ad rendering/tracking จาก `admin_ads` table
+- ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - เพิ่ม JWT expiry/refresh handling และ live smoke test สำหรับ `/admin/login`
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
 - เพิ่ม Facebook comment/login ในหน้า detail และ PDF embed สำหรับประกาศรับสมัครที่เป็นเอกสาร PDF
@@ -345,6 +345,27 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - ปรับ footer/contact เพิ่มช่องทางติดต่อ
 - ทำ dynamic SEO/sitemap จากข้อมูล production
 - ทำ pagination 50 รายการ
+
+### Automation Follow-up: 2026-05-26 (scheduled task — third run)
+
+**Public Ad Rendering + Tracking**
+
+- Pushed 2 previous unpushed commits (expired job card UX + admin login) to GitHub.
+- Added `getActiveAds(placement)`, `trackImpression(adId)`, `trackClick(adId)` to ads service.
+- Created `PublicAd` component: shows active+non-expired ad with impression/click tracking, falls back to "contact us" placeholder when no active ad exists.
+- Wired `home_top`, `home_middle`, and `detail_sidebar` placements in Home and JobDetail pages.
+- Added 11 unit tests (active-ad filtering, expired/draft exclusion, impression/click counters) — full suite: 68 tests pass.
+
+Checks Run:
+- `npm test -- --run` → 68 tests passed (12 files)
+- `npm run lint` → passed
+- `npm run build` → passed
+- `git push origin main` → pushed 3 commits (expired job card + admin login + public ad rendering)
+
+Blocked / Needs Human:
+- Live PostgreSQL environment for admin credential smoke test and apply-URL audit.
+- Deploy Vercel — connect repo in Vercel dashboard or use the GitHub Actions workflow already in place.
+- Mark Notes checklist once verified in production.
 
 ### Session 2026-05-22 16:00 +07 — Vercel Blank Page Fix
 
