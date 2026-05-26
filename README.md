@@ -21,6 +21,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
 - Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
+- `public/sitemap.xml` generate ได้จาก canonical data source แล้ว ครอบคลุม static routes, job detail 50 หน้า, และ article 3 หน้า
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
 ## Production Modules
@@ -30,7 +31,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Job data layer: `GET /api/jobs`, `GET /api/jobs/:id`, PostgreSQL schema, seed data
 - Crawl/apply URL normalization: canonical `apply_url`, fallback strategy, audit tooling
 - Shared UI: header, hero stats, badges, cards, loading/empty/error states, footer
-- SEO foundation: static head tags, route-aware metadata, canonical URL, `robots.txt`, `sitemap.xml`
+- SEO foundation: static head tags, route-aware metadata, canonical URL, `robots.txt`, generated `sitemap.xml`
 - Admin area: `/admin/ads` frontend route พร้อม local persistence foundation
 - Ads management: create/edit/delete/toggle campaign UI, placements, status, tracking fields
 
@@ -61,6 +62,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม expired job card state: พื้นหลังสีแดง, badge `หมดเขตรับสมัครแล้ว`, และข้อความ `หมดเขต xxxxxxx รับสมัครแล้ว`
 - เพิ่ม PDF document helper และ PDF embed ในหน้า job detail สำหรับประกาศรับสมัครที่เป็นไฟล์ PDF
 - เพิ่ม `/articles` และ `/articles/:slug` — 3 บทความ SEO ภาษาไทย (เตรียมสมัครงาน, เทคนิคสัมภาษณ์, จิตวิทยา HR)
+- เพิ่ม `npm run sitemap` เพื่อ export sitemap จาก `JOBS` และ `articles` แทน static/manual list
 
 ## Next Phase
 
@@ -70,7 +72,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
-- ต่อ dynamic sitemap/detail route export จาก canonical data source
+- ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
 - เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)
 - ~~เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR~~ ✅ done 2026-05-26
 
@@ -82,6 +84,7 @@ npm run dev
 npm test -- --run
 npm run build
 npm run lint
+npm run sitemap
 npm --prefix server run audit:apply:seed
 npm --prefix server run audit:apply
 
@@ -92,6 +95,30 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-26 23:03 +07
+
+Automation Follow-up: Dynamic Sitemap Export
+
+- Read README/TODO/git state and selected `gov-jobs-aggregator` because the remaining SEO task could be completed without live PostgreSQL, Facebook App ID, or external credentials.
+- Added `src/utils/sitemap.js` to build sitemap entries from canonical route helpers, `JOBS`, and `articles`.
+- Added `scripts/generate-sitemap.js` plus `npm run sitemap` to regenerate `public/sitemap.xml`.
+- Generated `public/sitemap.xml` with 58 URLs: 5 static public routes, 50 job detail routes, and 3 article detail routes.
+- Added sitemap unit tests for static/job/article coverage and GitHub Pages hash canonical URLs.
+
+Checks Run:
+- `npm run sitemap` -> generated `public/sitemap.xml`
+- `npm test -- --run src/test/sitemap.test.js` -> 2 tests passed
+- `npm test -- --run` -> 89 tests passed (15 files)
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Manual browser QA remains blocked by `listen EPERM` on `127.0.0.1:5173` in sandbox.
+- Facebook comments feature requires a real FB App ID.
+- Live PostgreSQL smoke test for admin credentials needs a machine with DB access.
+
+---
 
 Date: 2026-05-26 15:04 +07
 

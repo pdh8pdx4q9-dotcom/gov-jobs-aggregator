@@ -1,4 +1,4 @@
-const SITE_URL = 'https://upthawatchai.github.io/gov-jobs-aggregator/'
+export const SITE_URL = 'https://upthawatchai.github.io/gov-jobs-aggregator/'
 const DEFAULT_DESCRIPTION = 'ค้นหางานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศไทย พร้อมตัวกรองหมวดหมู่ พื้นที่ วันหมดเขต และลิงก์สมัครจากแหล่งต้นทาง'
 
 const ROUTE_META = {

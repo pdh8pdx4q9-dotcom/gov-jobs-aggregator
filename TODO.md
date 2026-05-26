@@ -22,8 +22,23 @@
 - [x] เพิ่มบทความ การเตรียมตัวการสมัครงาน / วิธีสอบสัมภาษณ์ / จิตวิทยาสำหรับ HR เพื่อคัดคนเข้างาน
 - [x] ต่อ public ad rendering/tracking จาก `admin_ads`
 - [x] เพิ่ม expiry handling สำหรับ JWT session และล้าง session หมดอายุอัตโนมัติ
+- [x] ต่อ dynamic sitemap/detail route export จาก canonical data source
 - [ ] เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
 - [ ] ทำ live smoke test กับ PostgreSQL และ admin credentials จริง
+
+## Session Summary — 2026-05-26 23:03 +07
+
+- [x] อ่าน README.md, TODO.md, automation memory และ git status ก่อนเริ่มงาน
+- [x] เลือกงาน `gov-jobs-aggregator` เพราะ README ยังมี dynamic sitemap/detail route export ค้างและทำได้โดยไม่ต้องใช้ credential ภายนอก
+- [x] เพิ่ม `src/utils/sitemap.js` สำหรับสร้าง sitemap entries จาก static routes, `JOBS`, และ `articles`
+- [x] เพิ่ม `scripts/generate-sitemap.js` และ `npm run sitemap`
+- [x] Generate `public/sitemap.xml` ใหม่ รวม 58 URLs: static 5, job detail 50, article detail 3
+- [x] เพิ่ม tests สำหรับ sitemap coverage และ canonical hash URL บน GitHub Pages
+- [x] Verified `npm run sitemap`
+- [x] Verified `npm test -- --run src/test/sitemap.test.js`
+- [x] Verified `npm test -- --run`
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
 
 ## Session Summary — 2026-05-26 15:03 +07
 
