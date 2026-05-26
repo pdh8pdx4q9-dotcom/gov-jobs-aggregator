@@ -51,6 +51,7 @@ describe('JobDetail', () => {
             type: 'ข้าราชการ',
             source: 'ก.พ.',
             apply_url: 'https://apply.ocsc.go.th/job/999',
+            pdf_url: 'https://apply.ocsc.go.th/job/999/notice.pdf',
             url: 'https://job.ocsc.go.th/job/999',
             tags: ['ไอที', 'ดิจิทัล'],
             hot: false,
@@ -101,6 +102,8 @@ describe('JobDetail', () => {
 
     const link = await screen.findByRole('link', { name: /สมัครที่เว็บไซต์ต้นสังกัด/i })
     expect(link).toHaveAttribute('href', 'https://apply.ocsc.go.th/job/999')
+    expect(screen.getByRole('link', { name: /เปิด PDF/i })).toHaveAttribute('href', 'https://apply.ocsc.go.th/job/999/notice.pdf')
+    expect(screen.getByTitle('ประกาศรับสมัครฉบับ PDF')).toHaveAttribute('src', 'https://apply.ocsc.go.th/job/999/notice.pdf')
     expect(screen.getByText('ข้อมูลล่าสุดจากฐานข้อมูล')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /นักวิเคราะห์ระบบ/i })).toHaveAttribute('href', '/job/1000')
   })

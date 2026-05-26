@@ -121,6 +121,7 @@ export const JOBS = [
     type: 'ข้าราชการ',
     source: 'ก.พ.',
     url: 'https://job.ocsc.go.th/',
+    pdf_url: 'https://job.ocsc.go.th/assets/example-policy-planner.pdf',
     tags: ['วิเคราะห์', 'วางแผน', 'งบประมาณ'],
     hot: true,
   },

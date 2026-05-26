@@ -3,6 +3,7 @@ import { CATEGORIES, SOURCES, getDaysLeft, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJob } from '../hooks/useJob'
 import { useJobs } from '../hooks/useJobs'
+import { getJobPdfDocument } from '../utils/jobDocuments'
 import { getApplyUrl } from '../utils/jobLinks'
 import SEOHead from '../components/SEOHead'
 import PublicAd from '../components/PublicAd'
@@ -43,6 +44,7 @@ export default function JobDetail() {
   const status = getStatus(job.deadline)
   const daysLeft = getDaysLeft(job.deadline)
   const applyUrl = getApplyUrl(job, SOURCES)
+  const pdfDocument = getJobPdfDocument(job)
   const relatedJobs = categoryJobs.filter(item => item.id !== job.id).slice(0, 3)
 
   return (
@@ -140,6 +142,34 @@ export default function JobDetail() {
             <span key={tag} className="badge bg-gray-100 text-gray-500">#{tag}</span>
           ))}
         </div>
+
+        {pdfDocument && (
+          <section className="mb-5 rounded-2xl border border-red-100 bg-red-50 p-4">
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-red-800">เอกสารประกาศรับสมัคร PDF</h3>
+                <p className="mt-1 text-xs text-red-700">
+                  ดูรายละเอียดตำแหน่ง คุณสมบัติ เอกสารที่ต้องเตรียม และเงื่อนไขจากประกาศต้นทาง
+                </p>
+              </div>
+              <a
+                href={pdfDocument.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary justify-center border-red-200 bg-white text-red-700 hover:bg-red-50"
+              >
+                เปิด PDF
+              </a>
+            </div>
+            <div className="overflow-hidden rounded-xl border border-red-100 bg-white">
+              <iframe
+                title={pdfDocument.title}
+                src={pdfDocument.url}
+                className="h-[420px] w-full"
+              />
+            </div>
+          </section>
+        )}
 
         {/* CTA */}
         <div className="flex gap-3">

@@ -19,6 +19,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Admin login แยกหน้า `/admin/login` แล้ว และ `/admin/ads` ถูก protect ด้วย admin session
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
+- Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
 ## Production Modules
@@ -56,6 +57,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม JWT admin login, protected admin ads CRUD API, `admin_ads` schema, และ admin UI API fallback
 - เพิ่มหน้า `/admin/login`, protected admin ads route, local fallback session, logout/switch account flow, และ tests สำหรับ admin session
 - เพิ่ม expired job card state: พื้นหลังสีแดง, badge `หมดเขตรับสมัครแล้ว`, และข้อความ `หมดเขต xxxxxxx รับสมัครแล้ว`
+- เพิ่ม PDF document helper และ PDF embed ในหน้า job detail สำหรับประกาศรับสมัครที่เป็นไฟล์ PDF
 
 ## Next Phase
 
@@ -65,7 +67,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - เพิ่ม JWT expiry/refresh handling และ live smoke test สำหรับ `/admin/login`
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
-- เพิ่ม Facebook comment/login ในหน้า detail และ PDF embed สำหรับประกาศรับสมัครที่เป็นเอกสาร PDF
+- เพิ่ม Facebook comment/login ในหน้า detail
+- เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR สำหรับผู้สมัคร
 
 ## Commands
 
@@ -85,6 +88,25 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-26 14:03 +07
+
+Automation Follow-up: PDF Job Documents
+- Read README/TODO/git state and continued `gov-jobs-aggregator` because `TODO.md` had user-added detail-page requirements and an uncommitted change.
+- Added `src/utils/jobDocuments.js` to detect safe HTTP(S) PDF URLs from direct document fields or `documents[]`.
+- Added PDF document rendering to `JobDetail`: a prominent PDF section, external open link, and embedded iframe preview.
+- Added a sample offline `pdf_url` for the first mock job so fallback data can exercise the UI.
+- Reworked `TODO.md` back into a checkbox plan while preserving user-added ideas for Facebook comments and prep/interview/HR articles.
+
+Checks Run:
+- `npm test -- --run src/test/jobDocuments.test.js src/test/JobDetail.test.jsx` -> 6 tests passed
+- `npm test -- --run` -> 71 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Manual browser QA is blocked in this sandbox by `listen EPERM` on `127.0.0.1:5173`.
+- `git push` is blocked in this sandbox because DNS cannot resolve `github.com`.
 
 Date: 2026-05-26 10:04 +07
 
