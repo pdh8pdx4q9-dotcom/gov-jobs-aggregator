@@ -84,6 +84,15 @@ describe('AdminAds', () => {
     expect(localStorage.getItem('gov-jobs-admin-session')).toBe('local')
   })
 
+  it('shows an expired session message on the login page', () => {
+    localStorage.setItem('gov-jobs-admin-session-expired', 'true')
+
+    renderWithRouter(<AdminLogin />)
+
+    expect(screen.getByText('Session หมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่')).toBeInTheDocument()
+    expect(localStorage.getItem('gov-jobs-admin-session-expired')).toBeNull()
+  })
+
   it('logs out and clears the admin session', () => {
     localStorage.setItem('gov-jobs-admin-session', 'local')
     renderWithRouter(<AdminAds />)

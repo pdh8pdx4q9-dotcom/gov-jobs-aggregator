@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { loginAdmin, startLocalAdminSession } from '../services/ads'
+import { consumeAdminSessionExpired, loginAdmin, startLocalAdminSession } from '../services/ads'
 
 export default function AdminLogin() {
   const navigate = useNavigate()
   const location = useLocation()
   const [draft, setDraft] = useState({ username: '', password: '' })
   const [status, setStatus] = useState('idle')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => (
+    consumeAdminSessionExpired() ? 'Session หมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่' : ''
+  ))
   const redirectTo = location.state?.from?.pathname || '/admin/ads'
 
   async function submitLogin(event) {

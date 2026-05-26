@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'gov-jobs-admin-ads'
 const TOKEN_KEY = 'gov-jobs-admin-token'
 const SESSION_KEY = 'gov-jobs-admin-session'
+const SESSION_EXPIRED_KEY = 'gov-jobs-admin-session-expired'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
 
 export const AD_PLACEMENTS = [
@@ -49,13 +50,23 @@ export function saveAds(ads) {
 }
 
 export function getAdminToken() {
-  return localStorage.getItem(TOKEN_KEY) || ''
+  const token = localStorage.getItem(TOKEN_KEY) || ''
+  if (token && isJwtExpired(token)) {
+    expireAdminSession()
+    return ''
+  }
+  return token
 }
 
 export function saveAdminToken(token) {
   if (token) {
+    if (isJwtExpired(token)) {
+      expireAdminSession()
+      return
+    }
     localStorage.setItem(TOKEN_KEY, token)
     localStorage.setItem(SESSION_KEY, 'api')
+    localStorage.removeItem(SESSION_EXPIRED_KEY)
   } else {
     localStorage.removeItem(TOKEN_KEY)
   }
@@ -75,11 +86,19 @@ export function hasAdminSession() {
 export function startLocalAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.setItem(SESSION_KEY, 'local')
+  localStorage.removeItem(SESSION_EXPIRED_KEY)
 }
 
 export function clearAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(SESSION_KEY)
+  localStorage.removeItem(SESSION_EXPIRED_KEY)
+}
+
+export function consumeAdminSessionExpired() {
+  const wasExpired = localStorage.getItem(SESSION_EXPIRED_KEY) === 'true'
+  localStorage.removeItem(SESSION_EXPIRED_KEY)
+  return wasExpired
 }
 
 export async function loginAdmin(credentials) {
@@ -201,6 +220,10 @@ async function apiRequest(path, options = {}) {
   })
 
   if (response.status === 204) return null
+  if (response.status === 401) {
+    expireAdminSession()
+    throw new Error('Admin session expired')
+  }
   if (!response.ok) throw new Error(`Admin ads API failed: ${response.status}`)
   return response.json()
 }
@@ -234,4 +257,28 @@ export function trackClick(adId) {
 
 function isAllowedTargetUrl(value) {
   return value.startsWith('https://') || value.startsWith('mailto:')
+}
+
+function expireAdminSession() {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(SESSION_KEY)
+  localStorage.setItem(SESSION_EXPIRED_KEY, 'true')
+}
+
+function isJwtExpired(token) {
+  const payload = decodeJwtPayload(token)
+  if (!payload || typeof payload.exp !== 'number') return false
+  return payload.exp <= Math.floor(Date.now() / 1000)
+}
+
+function decodeJwtPayload(token) {
+  try {
+    const [, encodedPayload] = token.split('.')
+    if (!encodedPayload) return null
+    const normalized = encodedPayload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = normalized.padEnd(normalized.length + ((4 - normalized.length % 4) % 4), '=')
+    return JSON.parse(atob(padded))
+  } catch {
+    return null
+  }
 }

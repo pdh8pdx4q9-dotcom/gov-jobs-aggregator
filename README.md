@@ -17,6 +17,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - SEO metadata foundation และ admin ads management foundation พร้อมใช้งานใน frontend แล้ว
 - Admin ads มี JWT-protected backend CRUD + PostgreSQL schema พร้อม frontend API/localStorage fallback
 - Admin login แยกหน้า `/admin/login` แล้ว และ `/admin/ads` ถูก protect ด้วย admin session
+- Admin session ตรวจ JWT expiry แล้ว ล้าง token หมดอายุอัตโนมัติ และแจ้งให้ login ใหม่
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
 - Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
@@ -56,6 +57,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม tests สำหรับ admin ads interactions และ SEO metadata
 - เพิ่ม JWT admin login, protected admin ads CRUD API, `admin_ads` schema, และ admin UI API fallback
 - เพิ่มหน้า `/admin/login`, protected admin ads route, local fallback session, logout/switch account flow, และ tests สำหรับ admin session
+- เพิ่ม expiry-aware admin session handling สำหรับ JWT และ cleanup เมื่อ API ตอบ 401
 - เพิ่ม expired job card state: พื้นหลังสีแดง, badge `หมดเขตรับสมัครแล้ว`, และข้อความ `หมดเขต xxxxxxx รับสมัครแล้ว`
 - เพิ่ม PDF document helper และ PDF embed ในหน้า job detail สำหรับประกาศรับสมัครที่เป็นไฟล์ PDF
 
@@ -65,7 +67,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เติม source-specific parser สำหรับแหล่งที่ยัง fallback ไป `official_source`
 - รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
-- เพิ่ม JWT expiry/refresh handling และ live smoke test สำหรับ `/admin/login`
+- เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
+- ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
 - เพิ่ม Facebook comment/login ในหน้า detail
 - เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR สำหรับผู้สมัคร
@@ -88,6 +91,26 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-26 15:03 +07
+
+Automation Follow-up: Admin JWT Expiry
+- Read README/TODO/git state and continued `gov-jobs-aggregator` because the repo still has an unpushed local commit and TODO listed admin session work.
+- Added expiry-aware admin session handling: expired JWTs are removed from localStorage, API `401` clears the session, and protected routes send admins back to `/admin/login`.
+- Added an admin login notice for expired sessions: `Session หมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่`.
+- Added tests for valid JWT sessions, expired JWT cleanup, local fallback sessions, and the expired-session login notice.
+- Deferred refresh-token flow until the backend has a refresh endpoint.
+
+Checks Run:
+- `npm test -- --run src/test/ads.test.js src/test/AdminAds.test.jsx` -> 21 tests passed
+- `npm test -- --run` -> 75 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Manual browser QA is still blocked in this sandbox by `listen EPERM` on `127.0.0.1:5173`.
+- `git push` is still blocked in this sandbox because DNS cannot resolve `github.com`.
+- Refresh-token implementation needs a backend refresh endpoint design first.
 
 Date: 2026-05-26 14:03 +07
 

@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  consumeAdminSessionExpired,
   getActiveAds,
+  getAdminMode,
+  getAdminToken,
   loadAds,
   saveAds,
+  saveAdminToken,
   trackClick,
   trackImpression,
 } from '../services/ads'
@@ -31,6 +35,15 @@ const baseAd = {
   status: 'active',
   impressions: 0,
   clicks: 0,
+}
+
+function unsignedJwt(payload) {
+  const encode = value => btoa(JSON.stringify(value))
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+
+  return `${encode({ alg: 'none', typ: 'JWT' })}.${encode(payload)}.signature`
 }
 
 describe('getActiveAds', () => {
@@ -97,5 +110,31 @@ describe('trackClick', () => {
     saveAds([baseAd])
     trackClick(999)
     expect(loadAds().find(a => a.id === 10).clicks).toBe(0)
+  })
+})
+
+describe('admin session expiry', () => {
+  it('keeps an API session when the JWT exp is still valid', () => {
+    saveAdminToken(unsignedJwt({ sub: 'admin', role: 'admin', exp: 1780000000 }))
+
+    expect(getAdminToken()).toContain('.signature')
+    expect(getAdminMode()).toBe('api')
+    expect(consumeAdminSessionExpired()).toBe(false)
+  })
+
+  it('clears an expired API session and records an expired notice', () => {
+    saveAdminToken(unsignedJwt({ sub: 'admin', role: 'admin', exp: 1770000000 }))
+
+    expect(getAdminToken()).toBe('')
+    expect(getAdminMode()).toBe('')
+    expect(localStorage.getItem('gov-jobs-admin-token')).toBeNull()
+    expect(consumeAdminSessionExpired()).toBe(true)
+  })
+
+  it('does not expire legacy local sessions', () => {
+    localStorage.setItem('gov-jobs-admin-session', 'local')
+
+    expect(getAdminMode()).toBe('local')
+    expect(consumeAdminSessionExpired()).toBe(false)
   })
 })

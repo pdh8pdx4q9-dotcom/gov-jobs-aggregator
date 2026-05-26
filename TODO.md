@@ -21,5 +21,19 @@
 - [ ] กดเข้าไปในหน้า detail ให้ user สามารถ comment แสดงความคิดเห็นได้ผ่าน Facebook login
 - [ ] เพิ่มบทความ การเตรียมตัวการสมัครงาน / วิธีสอบสัมภาษณ์ / จิตวิทยาสำหรับ HR เพื่อคัดคนเข้างาน
 - [x] ต่อ public ad rendering/tracking จาก `admin_ads`
-- [ ] เพิ่ม refresh/expiry handling สำหรับ JWT session
+- [x] เพิ่ม expiry handling สำหรับ JWT session และล้าง session หมดอายุอัตโนมัติ
+- [ ] เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
 - [ ] ทำ live smoke test กับ PostgreSQL และ admin credentials จริง
+
+## Session Summary — 2026-05-26 15:03 +07
+
+- [x] อ่าน README.md, TODO.md และ git status ก่อนเริ่มงาน
+- [x] เลือกงาน `gov-jobs-aggregator` เพราะ repo ยังมี commit ที่ push ไม่ได้จาก sandbox และ TODO มีงาน admin session ค้าง
+- [x] เพิ่ม expiry-aware admin session handling: JWT ที่หมดอายุจะถูกล้างจาก localStorage และ protected route จะกลับไปหน้า login
+- [x] เพิ่ม notice `Session หมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่` ในหน้า admin login หลัง session หมดอายุ
+- [x] เพิ่ม cleanup เมื่อ API ตอบ 401 เพื่อไม่ให้ session เก่าค้างใน browser
+- [x] เพิ่ม tests สำหรับ JWT ยังไม่หมดอายุ, JWT หมดอายุ, local fallback session และ login notice
+- [x] Verified `npm test -- --run src/test/ads.test.js src/test/AdminAds.test.jsx`
+- [x] Verified `npm test -- --run`
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
