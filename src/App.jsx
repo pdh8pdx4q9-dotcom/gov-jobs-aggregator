@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import Header from './components/Header'
 import Footer from './components/Footer'
 import SEOHead from './components/SEOHead'
@@ -8,6 +8,8 @@ import Favorites from './pages/Favorites'
 import Sources from './pages/Sources'
 import Notify from './pages/Notify'
 import AdminAds from './pages/AdminAds'
+import AdminLogin from './pages/AdminLogin'
+import { hasAdminSession } from './services/ads'
 
 export default function App() {
   return (
@@ -22,11 +24,20 @@ export default function App() {
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/sources" element={<Sources />} />
             <Route path="/notify" element={<Notify />} />
-            <Route path="/admin/ads" element={<AdminAds />} />
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin/ads" element={<RequireAdmin><AdminAds /></RequireAdmin>} />
           </Routes>
         </main>
         <Footer />
       </div>
     </BrowserRouter>
   )
+}
+
+function RequireAdmin({ children }) {
+  const location = useLocation()
+  if (!hasAdminSession()) {
+    return <Navigate to="/admin/login" replace state={{ from: location }} />
+  }
+  return children
 }

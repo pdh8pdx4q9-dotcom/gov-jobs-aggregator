@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   AD_PLACEMENTS,
   createBlankAd,
@@ -6,25 +7,24 @@ import {
   deleteAdminAd,
   fetchAdminAds,
   getPlacementLabel,
-  getAdminToken,
+  clearAdminSession,
+  getAdminMode,
   loadAds,
-  loginAdmin,
   normalizeAd,
   saveAds,
-  saveAdminToken,
+  startLocalAdminSession,
   toggleAdminAd,
   updateAdminAd,
   validateAd,
 } from '../services/ads'
 
 export default function AdminAds() {
+  const navigate = useNavigate()
   const [ads, setAds] = useState(() => loadAds())
   const [draft, setDraft] = useState(() => createBlankAd())
   const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
-  const [mode, setMode] = useState(() => getAdminToken() ? 'api' : 'local')
-  const [loginDraft, setLoginDraft] = useState({ username: '', password: '' })
-  const [loginError, setLoginError] = useState('')
+  const [mode, setMode] = useState(() => getAdminMode() || 'local')
 
   useEffect(() => {
     if (mode === 'local') saveAds(ads)
@@ -123,22 +123,14 @@ export default function AdminAds() {
     setAds(current => current.map(ad => ad.id === id ? { ...ad, status: ad.status === 'active' ? 'paused' : 'active' } : ad))
   }
 
-  async function submitLogin(event) {
-    event.preventDefault()
-    setLoginError('')
-    try {
-      await loginAdmin(loginDraft)
-      setMode('api')
-      setLoginDraft({ username: '', password: '' })
-    } catch {
-      setLoginError('เข้าสู่ระบบ API ไม่สำเร็จ ระบบยังใช้ local fallback ได้')
-    }
+  function useLocalMode() {
+    startLocalAdminSession()
+    setMode('local')
   }
 
-  function useLocalMode() {
-    saveAdminToken('')
-    setMode('local')
-    setLoginError('')
+  function logout() {
+    clearAdminSession()
+    navigate('/admin/login', { replace: true })
   }
 
   return (
@@ -149,31 +141,22 @@ export default function AdminAds() {
         <p className="text-sm text-gray-500 mt-1">จัดการแคมเปญผ่าน JWT API เมื่อพร้อม หรือใช้ local fallback ระหว่างพัฒนา</p>
       </div>
 
-      <form onSubmit={submitLogin} className="card mb-6 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-3 items-end">
-        <FormField label="Admin username">
-          <input
-            value={loginDraft.username}
-            onChange={event => setLoginDraft({ ...loginDraft, username: event.target.value })}
-            className="input-field"
-            placeholder="ADMIN_USERNAME"
-          />
-        </FormField>
-        <FormField label="Admin password">
-          <input
-            type="password"
-            value={loginDraft.password}
-            onChange={event => setLoginDraft({ ...loginDraft, password: event.target.value })}
-            className="input-field"
-            placeholder="ADMIN_PASSWORD"
-          />
-        </FormField>
-        <button type="submit" className="btn-primary justify-center">ใช้ API</button>
-        <button type="button" onClick={useLocalMode} className="btn-secondary justify-center">Local</button>
-        <p className={`text-xs md:col-span-4 ${mode === 'api' ? 'text-green-600' : 'text-amber-600'}`}>
+      <div className="card mb-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <p className={`text-sm ${mode === 'api' ? 'text-green-600' : 'text-amber-600'}`}>
           โหมดปัจจุบัน: {mode === 'api' ? 'JWT API + PostgreSQL' : 'localStorage fallback'}
         </p>
-        {loginError && <p className="text-xs text-red-500 md:col-span-4">{loginError}</p>}
-      </form>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <button type="button" onClick={() => navigate('/admin/login')} className="btn-secondary justify-center">เปลี่ยนบัญชี</button>
+          <button type="button" onClick={logout} className="btn-secondary justify-center text-red-600 hover:text-red-700">ออกจากระบบ</button>
+        </div>
+      </div>
+
+      {mode === 'api' && (
+        <div className="card mb-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+          <p className="text-sm text-gray-500">ถ้า API/ฐานข้อมูลยังไม่พร้อม สามารถสลับมาใช้ local fallback เพื่อจัด layout และข้อมูลตัวอย่างได้</p>
+          <button type="button" onClick={useLocalMode} className="btn-secondary justify-center">ใช้ Local</button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatCard label="แคมเปญทั้งหมด" value={ads.length.toLocaleString()} />

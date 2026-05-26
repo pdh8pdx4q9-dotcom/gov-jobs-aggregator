@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'gov-jobs-admin-ads'
 const TOKEN_KEY = 'gov-jobs-admin-token'
+const SESSION_KEY = 'gov-jobs-admin-session'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
 
 export const AD_PLACEMENTS = [
@@ -54,9 +55,31 @@ export function getAdminToken() {
 export function saveAdminToken(token) {
   if (token) {
     localStorage.setItem(TOKEN_KEY, token)
+    localStorage.setItem(SESSION_KEY, 'api')
   } else {
     localStorage.removeItem(TOKEN_KEY)
   }
+}
+
+export function getAdminMode() {
+  const mode = localStorage.getItem(SESSION_KEY)
+  if (mode === 'api' && getAdminToken()) return 'api'
+  if (mode === 'local') return 'local'
+  return ''
+}
+
+export function hasAdminSession() {
+  return Boolean(getAdminMode())
+}
+
+export function startLocalAdminSession() {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.setItem(SESSION_KEY, 'local')
+}
+
+export function clearAdminSession() {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(SESSION_KEY)
 }
 
 export async function loginAdmin(credentials) {

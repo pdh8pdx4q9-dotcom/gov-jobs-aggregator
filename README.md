@@ -16,6 +16,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Apply CTA ถูก normalize เป็น canonical URL มากขึ้น และมี audit script สำหรับตรวจว่าข้อมูลยัง fallback/missing อยู่หรือไม่
 - SEO metadata foundation และ admin ads management foundation พร้อมใช้งานใน frontend แล้ว
 - Admin ads มี JWT-protected backend CRUD + PostgreSQL schema พร้อม frontend API/localStorage fallback
+- Admin login แยกหน้า `/admin/login` แล้ว และ `/admin/ads` ถูก protect ด้วย admin session
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
@@ -52,6 +53,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่มหน้า `/admin/ads` สำหรับจัดการโฆษณาแบบ frontend/localStorage foundation
 - เพิ่ม tests สำหรับ admin ads interactions และ SEO metadata
 - เพิ่ม JWT admin login, protected admin ads CRUD API, `admin_ads` schema, และ admin UI API fallback
+- เพิ่มหน้า `/admin/login`, protected admin ads route, local fallback session, logout/switch account flow, และ tests สำหรับ admin session
 
 ## Next Phase
 
@@ -59,6 +61,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เติม source-specific parser สำหรับแหล่งที่ยัง fallback ไป `official_source`
 - รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
 - ต่อ public ad rendering/tracking จาก `admin_ads` table
+- เพิ่ม JWT expiry/refresh handling และ live smoke test สำหรับ `/admin/login`
 - ต่อ dynamic sitemap/detail route export จาก canonical data source
 
 ## Commands
@@ -79,6 +82,26 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-26 09:05 +07
+
+Automation Follow-up: Admin Login
+- Read README/TODO/git state and continued `gov-jobs-aggregator` because `TODO.md` requested login.
+- Added `/admin/login` with API login and local fallback session.
+- Protected `/admin/ads` behind an admin session and added header navigation for login/admin state.
+- Moved inline admin login controls out of `AdminAds`; added switch-account and logout actions.
+- Added tests for local admin session creation and logout cleanup.
+
+Checks Run:
+- `npm test -- --run src/test/AdminAds.test.jsx` -> 6 tests passed
+- `npm test -- --run` -> 57 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git commit -m "feat: add protected admin login flow"` -> `fe5b1bf`
+
+Blocked / Needs Human:
+- Manual browser QA is blocked in this sandbox by `listen EPERM` on `127.0.0.1:5173`.
+- `git push` is blocked in this sandbox because DNS cannot resolve `github.com`.
 
 Date: 2026-05-24
 
@@ -308,6 +331,42 @@ Subject: Gov Jobs Aggregator - SEO and Admin Ads Foundation
 - Fix: changed Vite `base` from hardcoded `/gov-jobs-aggregator/` to `process.env.VITE_BASE_URL || '/'` so Vercel root deploys load assets correctly.
 - Fix: added `vercel.json` with Vite build settings and SPA rewrite to `index.html`.
 - GitHub Pages deploys should set `VITE_BASE_URL=/gov-jobs-aggregator/` when building.
+
+### Automation Follow-up: 2026-05-26 09:45 +07 (scheduled task)
+
+**Gov Job Intelligence Agent — Daily Crawl**
+
+Sources crawled:
+- ratchakarnjobs.com (aggregator, primary source, reliability 7/10)
+- WebSearch for งานราชการ 2569 มิถุนายน 2569
+
+DB state before run: 78 records (last posted 2026-05-23)
+
+New Jobs Inserted (2026-05-26 run — 4 records):
+
+| ID | Department | Positions | Salary | Deadline | Type |
+|----|-----------|-----------|--------|----------|------|
+| 80 | สำนักงานปลัดกระทรวงยุติธรรม | 10 | 13,920–19,970 | 2026-06-16 | ข้าราชการ |
+| 81 | สำนักงบประมาณ | 21 | 13,920–18,150 | 2026-06-16 | ข้าราชการ |
+| 82 | กรมโยธาธิการและผังเมือง (พนักงานวิชาการพัสดุ/ธุรการ) | 2 | 21,780 | 2026-05-29 | พนักงานราชการ |
+| 83 | ธนาคารเพื่อการเกษตรและสหกรณ์ ภาคตะวันออก (ผู้ช่วยยานพาหนะ) | 1 | 12,285 | 2026-05-31 | พนักงาน |
+
+Skipped (already in DB): สำนักงาน ปปง. 17 อัตรา, กรมสรรพากร 157 อัตรา, ประกันสังคม 30 อัตรา, กรมส่งเสริมการเกษตร ผู้เชี่ยวชาญ, กรุงเทพมหานคร แพทย์/พยาบาล (expired), EGAT (not yet open), สนข. OTP (already in DB as id=56)
+
+DB now: 82 total records | Crawl duration: 79ms
+
+Upcoming jobs open for application (deadline ≥ 2026-05-26):
+- กระทรวงยุติธรรม 10 อัตรา — สมัคร 25 พ.ค.–16 มิ.ย. 2569 (moj.thaijobjob.com)
+- สำนักงบประมาณ 21 อัตรา — สมัคร 25 พ.ค.–16 มิ.ย. 2569 (bb.thaijobjob.com)
+- กรมสรรพากร 157 อัตรา — สมัคร 2–15 มิ.ย. 2569
+- กรมส่งเสริมการเกษตร ผู้เชี่ยวชาญ 2 อัตรา — สมัคร 2–9 มิ.ย. 2569 (newperson.doae.go.th)
+- สำนักงาน ปปง. 17 อัตรา — สมัคร 2–9 มิ.ย. 2569 (job.amlo.go.th)
+- สนข. (OTP) วิศวกรโยธา 4 อัตรา — สมัคร 2–23 มิ.ย. 2569 (otp.thaijobjob.com)
+- ประกันสังคม 30 อัตรา — สมัคร 25 พ.ค.–4 มิ.ย. 2569 (sso.go.th)
+- กรมโยธาธิการ พนักงานราชการ 2 อัตรา — สมัคร ถึง 29 พ.ค. 2569 (dpt.thaijobjob.com)
+- ธ.ก.ส. ผู้ช่วยยานพาหนะ 1 อัตรา — สมัครถึง 31 พ.ค. 2569 (ยื่นด้วยตนเอง ชลบุรี)
+
+API Detection: ไม่พบ official government API endpoint ในรอบนี้ ทุก source ยังเป็น HTML aggregator
 
 ### Automation Follow-up: 2026-05-25 (scheduled task)
 

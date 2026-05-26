@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import AdminAds from '../pages/AdminAds'
+import AdminLogin from '../pages/AdminLogin'
+
+function renderWithRouter(ui) {
+  return render(<MemoryRouter>{ui}</MemoryRouter>)
+}
 
 describe('AdminAds', () => {
   beforeEach(() => {
@@ -8,7 +14,7 @@ describe('AdminAds', () => {
   })
 
   it('renders default campaigns and stats', () => {
-    render(<AdminAds />)
+    renderWithRouter(<AdminAds />)
 
     expect(screen.getByRole('heading', { name: 'จัดการโฆษณา' })).toBeInTheDocument()
     expect(screen.getByText('โหมดปัจจุบัน: localStorage fallback')).toBeInTheDocument()
@@ -18,7 +24,7 @@ describe('AdminAds', () => {
   })
 
   it('validates required fields before saving', () => {
-    render(<AdminAds />)
+    renderWithRouter(<AdminAds />)
 
     fireEvent.click(screen.getByRole('button', { name: 'เพิ่มโฆษณา' }))
 
@@ -28,7 +34,7 @@ describe('AdminAds', () => {
   })
 
   it('validates production URL rules before saving', () => {
-    render(<AdminAds />)
+    renderWithRouter(<AdminAds />)
 
     fireEvent.change(screen.getByPlaceholderText('เช่น โฆษณาคอร์สเตรียมสอบ'), {
       target: { value: 'คอร์สเตรียมสอบราชการ' },
@@ -49,7 +55,7 @@ describe('AdminAds', () => {
   })
 
   it('adds and toggles an ad campaign', () => {
-    render(<AdminAds />)
+    renderWithRouter(<AdminAds />)
 
     fireEvent.change(screen.getByPlaceholderText('เช่น โฆษณาคอร์สเตรียมสอบ'), {
       target: { value: 'คอร์สเตรียมสอบราชการ' },
@@ -68,5 +74,22 @@ describe('AdminAds', () => {
     fireEvent.click(firstOpenButton)
 
     expect(screen.getAllByText('active').length).toBeGreaterThan(0)
+  })
+
+  it('starts a local admin session from the login page', () => {
+    renderWithRouter(<AdminLogin />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'ใช้ local fallback' }))
+
+    expect(localStorage.getItem('gov-jobs-admin-session')).toBe('local')
+  })
+
+  it('logs out and clears the admin session', () => {
+    localStorage.setItem('gov-jobs-admin-session', 'local')
+    renderWithRouter(<AdminAds />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'ออกจากระบบ' }))
+
+    expect(localStorage.getItem('gov-jobs-admin-session')).toBeNull()
   })
 })

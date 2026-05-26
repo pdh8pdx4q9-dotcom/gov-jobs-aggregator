@@ -1,12 +1,12 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useFavorites } from '../hooks/useFavorites'
-import { getAdminToken } from '../services/ads'
+import { hasAdminSession } from '../services/ads'
 
 export default function Header() {
   const { pathname } = useLocation()
   const { favorites } = useFavorites()
   const favCount = favorites.size
-  const isAdmin = Boolean(getAdminToken())
+  const isAdmin = hasAdminSession()
 
   const navLink = (to, label, badge = null) => (
     <Link
@@ -42,7 +42,7 @@ export default function Header() {
           {navLink('/favorites', '★ Wishlist', favCount)}
           {navLink('/sources', 'แหล่งสมัคร')}
           {navLink('/notify', '🔔 แจ้งเตือน')}
-          {isAdmin && navLink('/admin/ads', '⚙️ Ads')}
+          {isAdmin ? navLink('/admin/ads', '⚙️ Ads') : navLink('/admin/login', 'Admin')}
         </nav>
       </div>
     </header>
