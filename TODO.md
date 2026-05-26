@@ -39,7 +39,7 @@
 - [x] Verified `npm test -- --run`
 - [x] Verified `npm run lint`
 - [x] Verified `npm run build`
-- [ ] Commit local changes
+- [x] Commit local changes: `57ef45b feat: add admin refresh tokens`
 - [ ] Push ไป GitHub หลัง network resolve `github.com` ได้
 
 ## Session Summary — 2026-05-26 23:03 +07

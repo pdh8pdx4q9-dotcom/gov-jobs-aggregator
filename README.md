@@ -111,6 +111,7 @@ Checks Run:
 - `npm test -- --run` -> 93 tests passed (15 files)
 - `npm run lint` -> passed
 - `npm run build` -> passed
+- `git commit -m "feat: add admin refresh tokens"` -> `57ef45b`
 
 Blocked / Needs Human:
 - Manual browser QA remains blocked by `listen EPERM` on `127.0.0.1:5173` in sandbox.
