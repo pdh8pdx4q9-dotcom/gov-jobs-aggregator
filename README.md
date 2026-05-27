@@ -22,6 +22,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
 - Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
 - `public/sitemap.xml` generate ได้จาก canonical data source แล้ว ครอบคลุม static routes, job detail 50 หน้า, และ article 3 หน้า
+- Government Job Intelligence Agent ดึงข้อมูลจาก official OCSC API ได้แล้ว, บันทึก API endpoint/schema/reliability ลง DB, และ upsert งานด้วย hash + source record dedupe
+- รอบรันจริง 2026-05-27 พบ 133 รายการจาก `https://jobapp.ocsc.go.th/jobapi/portal/jobs`; รอบตรวจซ้ำยืนยัน insert 0 / update 133 / duplicate 133
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
 ## Production Modules
@@ -63,6 +65,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม PDF document helper และ PDF embed ในหน้า job detail สำหรับประกาศรับสมัครที่เป็นไฟล์ PDF
 - เพิ่ม `/articles` และ `/articles/:slug` — 3 บทความ SEO ภาษาไทย (เตรียมสมัครงาน, เทคนิคสัมภาษณ์, จิตวิทยา HR)
 - เพิ่ม `npm run sitemap` เพื่อ export sitemap จาก `JOBS` และ `articles` แทน static/manual list
+- เพิ่ม `server/govJobIntelligence.js` และ `server/run-gov-job-agent.js` สำหรับ daily official-source discovery, API detection, schema caching, source reliability, dedupe และ PostgreSQL upsert
+- เพิ่มตาราง/คอลัมน์ `job_source_endpoints`, `job_ingest_runs`, `job_ingest_failures`, `content_hash`, `source_record_id`, `raw_payload`, `pdf_attachments`, `source_reliability`
 
 ## Next Phase
 
@@ -72,6 +76,8 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
+- เพิ่ม source official อื่น เช่น กรม/กระทรวงที่มี RSS/API และ parser เฉพาะเว็บที่ไม่มี API จริง
+- เพิ่ม failure screenshot capture เมื่อ fallback parser ต้องอ่าน HTML/PDF
 - ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
 - เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)
 - ~~เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR~~ ✅ done 2026-05-26
@@ -87,6 +93,8 @@ npm run lint
 npm run sitemap
 npm --prefix server run audit:apply:seed
 npm --prefix server run audit:apply
+npm --prefix server run jobs:intel
+npm --prefix server run jobs:intel:dry
 
 # Admin ads API env
 JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --prefix server run dev
@@ -95,6 +103,36 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-27 08:45 +07
+
+Government Job Intelligence Agent
+
+- Read README/TODO/git state and continued `gov-jobs-aggregator` because the user requested official-source job discovery, database storage, dedupe, source reliability ranking, and TODO summary.
+- Discovered hidden official API from `job.ocsc.go.th` redirect page: `https://jobapp.ocsc.go.th/jobapi/portal/jobs`.
+- Added backend agent that checks `robots.txt`, `sitemap.xml`, `/api`, `/api/v1`, `/graphql`, `/feed`, `/rss`, `/wp-json`, detects hidden `jobapi` endpoints, prefers official API over HTML, maps OCSC rows to structured job records, computes SHA-256 content hash, and stores API response schema/reliability.
+- Extended PostgreSQL schema with source endpoint cache, ingest run logs, parser failure logs, raw payload, PDF attachments, source record IDs, content hash, reliability fields, and unique indexes to prevent duplicates.
+- Ran the agent against live PostgreSQL: first successful run inserted 133 official OCSC records; after fixing duplicate matching and cleaning 24 duplicate rows caused during testing, repeat run inserted 0 and updated 133 existing records.
+- Added unit tests for OCSC mapping, source reliability ranking, SHA-256 hash stability, and title similarity.
+
+Checks Run:
+- `npm --prefix server run jobs:intel:dry` -> discovered 133 official OCSC jobs
+- `npm --prefix server run jobs:intel` -> inserted 133 jobs on first successful DB run
+- duplicate cleanup -> deleted 24 duplicate rows from repeated test run; DB returned to 133 `JOB OCSC` records / 133 source IDs
+- `npm --prefix server run jobs:intel` -> inserted 0, updated 133, duplicates 133
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 3 tests passed
+- `npm test -- --run` -> 96 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- Created daily automation `daily-thai-gov-job-intelligence` at 09:45 to run `npm --prefix server run jobs:intel`
+- `git commit -m "feat: add government job intelligence agent"` -> `e0877e8`
+
+Blocked / Needs Human:
+- Need more official agency APIs/RSS feeds to broaden coverage beyond OCSC.
+- Failure screenshot capture is schema-ready but not implemented yet because this run used official JSON API and did not parse HTML/PDF.
+- Push local commits after review; user requested not to push files.
+
+---
 
 Date: 2026-05-27 02:04 +07
 

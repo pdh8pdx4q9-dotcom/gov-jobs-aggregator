@@ -25,6 +25,32 @@
 - [x] ต่อ dynamic sitemap/detail route export จาก canonical data source
 - [x] เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint
 - [ ] ทำ live smoke test กับ PostgreSQL และ admin credentials จริง
+- [x] เพิ่ม Government Job Intelligence Agent สำหรับ official API first, schema cache, reliability ranking และ dedupe
+- [x] ดึงข้อมูลจาก official OCSC API และบันทึกลง PostgreSQL
+- [ ] เพิ่ม source official อื่น ๆ ที่มี API/RSS/JSON
+- [ ] เพิ่ม screenshot capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-05-27 08:45 +07
+
+- [x] อ่าน README.md, TODO.md และ git status ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ backend data pipeline ก่อน UI
+- [x] ตรวจ `robots.txt`, `sitemap.xml`, `/api`, `/api/v1`, `/graphql`, `/feed`, `/rss`, `/wp-json` ของ OCSC ก่อน scraping
+- [x] พบ hidden official API: `https://jobapp.ocsc.go.th/jobapi/portal/jobs`
+- [x] เพิ่ม `server/govJobIntelligence.js` สำหรับ API detection, source reliability ranking, response schema cache, OCSC normalization, SHA-256 hash, title similarity และ upsert dedupe
+- [x] เพิ่ม `server/run-gov-job-agent.js`
+- [x] เพิ่ม `npm --prefix server run jobs:intel` และ `jobs:intel:dry`
+- [x] ขยาย PostgreSQL schema: `job_source_endpoints`, `job_ingest_runs`, `job_ingest_failures`, source/hash/raw payload/PDF fields และ unique indexes
+- [x] Run dry-run: พบ 133 รายการจาก official OCSC API
+- [x] Run DB ingest: insert 133 รายการลง PostgreSQL
+- [x] แก้ dedupe exact-match และล้าง duplicate 24 rows ที่เกิดจากรอบทดสอบซ้ำ
+- [x] Run DB ingest ซ้ำ: insert 0, update 133, duplicate 133
+- [x] เพิ่ม tests สำหรับ OCSC mapping, reliability, hash และ title similarity
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js`
+- [x] Verified `npm test -- --run`
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] ตั้ง automation daily 09:45 (`daily-thai-gov-job-intelligence`)
+- [x] Commit local changes: `e0877e8 feat: add government job intelligence agent`
 
 ## Session Summary — 2026-05-27 02:04 +07
 

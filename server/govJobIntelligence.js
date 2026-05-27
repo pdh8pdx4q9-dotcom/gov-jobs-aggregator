@@ -1,0 +1,568 @@
+const crypto = require('crypto')
+
+const SOURCE_PRIORITY = {
+  official_api: 1,
+  rss_feed: 2,
+  structured_json: 3,
+  xml_feed: 4,
+  html_page: 5,
+  pdf_announcement: 6,
+  social_media: 7,
+}
+
+const DEFAULT_SOURCES = [
+  {
+    name: 'JOB OCSC',
+    baseUrl: 'https://job.ocsc.go.th',
+    officialApi: 'https://jobapp.ocsc.go.th/jobapi/portal/jobs',
+    organization: 'สำนักงาน ก.พ.',
+  },
+]
+
+const THAI_PROVINCES = [
+  'กรุงเทพมหานคร',
+  'กระบี่',
+  'กาญจนบุรี',
+  'กาฬสินธุ์',
+  'กำแพงเพชร',
+  'ขอนแก่น',
+  'จันทบุรี',
+  'ฉะเชิงเทรา',
+  'ชลบุรี',
+  'ชัยนาท',
+  'ชัยภูมิ',
+  'ชุมพร',
+  'เชียงราย',
+  'เชียงใหม่',
+  'ตรัง',
+  'ตราด',
+  'ตาก',
+  'นครนายก',
+  'นครปฐม',
+  'นครพนม',
+  'นครราชสีมา',
+  'นครศรีธรรมราช',
+  'นครสวรรค์',
+  'นนทบุรี',
+  'นราธิวาส',
+  'น่าน',
+  'บึงกาฬ',
+  'บุรีรัมย์',
+  'ปทุมธานี',
+  'ประจวบคีรีขันธ์',
+  'ปราจีนบุรี',
+  'ปัตตานี',
+  'พระนครศรีอยุธยา',
+  'พะเยา',
+  'พังงา',
+  'พัทลุง',
+  'พิจิตร',
+  'พิษณุโลก',
+  'เพชรบุรี',
+  'เพชรบูรณ์',
+  'แพร่',
+  'ภูเก็ต',
+  'มหาสารคาม',
+  'มุกดาหาร',
+  'แม่ฮ่องสอน',
+  'ยโสธร',
+  'ยะลา',
+  'ร้อยเอ็ด',
+  'ระนอง',
+  'ระยอง',
+  'ราชบุรี',
+  'ลพบุรี',
+  'ลำปาง',
+  'ลำพูน',
+  'เลย',
+  'ศรีสะเกษ',
+  'สกลนคร',
+  'สงขลา',
+  'สตูล',
+  'สมุทรปราการ',
+  'สมุทรสงคราม',
+  'สมุทรสาคร',
+  'สระแก้ว',
+  'สระบุรี',
+  'สิงห์บุรี',
+  'สุโขทัย',
+  'สุพรรณบุรี',
+  'สุราษฎร์ธานี',
+  'สุรินทร์',
+  'หนองคาย',
+  'หนองบัวลำภู',
+  'อ่างทอง',
+  'อำนาจเจริญ',
+  'อุดรธานี',
+  'อุตรดิตถ์',
+  'อุทัยธานี',
+  'อุบลราชธานี',
+]
+
+function sha256(value) {
+  return crypto.createHash('sha256').update(value).digest('hex')
+}
+
+function normalizeWhitespace(value = '') {
+  return String(value).replace(/\s+/g, ' ').trim()
+}
+
+function generateJobHash(job) {
+  return sha256([
+    normalizeWhitespace(job.title).toLowerCase(),
+    normalizeWhitespace(job.organization || job.department).toLowerCase(),
+    job.publishDate || job.posted || '',
+    job.deadline || '',
+  ].join('|'))
+}
+
+function titleSimilarity(a = '', b = '') {
+  const left = new Set(normalizeWhitespace(a).toLowerCase().split(/\s+/).filter(Boolean))
+  const right = new Set(normalizeWhitespace(b).toLowerCase().split(/\s+/).filter(Boolean))
+  if (!left.size || !right.size) return 0
+  const intersection = [...left].filter((token) => right.has(token)).length
+  const union = new Set([...left, ...right]).size
+  return intersection / union
+}
+
+function getReliability(url) {
+  const hostname = new URL(url).hostname
+  if (hostname.endsWith('.go.th')) {
+    return { label: 'official_government', score: 100 }
+  }
+  if (hostname.endsWith('.or.th')) {
+    return { label: 'official_public_organization', score: 90 }
+  }
+  if (hostname.includes('ocsc.go.th')) {
+    return { label: 'government_agency_subdomain', score: 100 }
+  }
+  return { label: 'third_party', score: 40 }
+}
+
+function inferProvince(address = '') {
+  const text = normalizeWhitespace(address)
+  if (!text) return 'ไม่ระบุ'
+  const province = THAI_PROVINCES.find((name) => text.includes(name))
+  return province || 'ไม่ระบุ'
+}
+
+function inferRegion(province) {
+  if (!province || province === 'ไม่ระบุ') return 'national'
+  if (province === 'กรุงเทพมหานคร' || province === 'นนทบุรี' || province === 'ปทุมธานี' || province === 'สมุทรปราการ') return 'central'
+  return 'regional'
+}
+
+function buildSalary(row) {
+  if (row.salaryMin && row.salaryMax && row.salaryMin !== row.salaryMax) return `${row.salaryMin.toLocaleString('th-TH')} - ${row.salaryMax.toLocaleString('th-TH')} บาท`
+  if (row.salaryMin || row.salaryMax) return `${Number(row.salaryMin || row.salaryMax).toLocaleString('th-TH')} บาท`
+  return null
+}
+
+function normalizeUrl(value) {
+  const text = normalizeWhitespace(value)
+  if (!text || text === '-') return null
+  if (/^https?:\/\//i.test(text)) return text
+  if (/^[\w.-]+\.[a-z]{2,}/i.test(text)) return `https://${text}`
+  return null
+}
+
+function compactText(parts) {
+  return parts.map(normalizeWhitespace).filter(Boolean).join('\n\n')
+}
+
+function mapOcscJob(row, source) {
+  const province = inferProvince(row.address)
+  const employmentType = row.jobTypeOther || row.jobCategoryOther || (row.jobTypeId ? 'ข้าราชการ/พนักงานราชการ' : 'ไม่ระบุ')
+  const title = `${row.department} รับสมัคร${row.position || 'งานราชการ'}`
+  const officialUrl = normalizeUrl(row.url) || source.baseUrl
+  const reliability = getReliability(source.officialApi || source.baseUrl)
+  const job = {
+    title,
+    organization: row.department,
+    department: row.department,
+    ministry: row.ministry || row.department,
+    category: 'central',
+    region: inferRegion(province),
+    location: province === 'ไม่ระบุ' ? normalizeWhitespace(row.address) || 'ไม่ระบุ' : province,
+    province,
+    salary: buildSalary(row),
+    positions: Number(row.positionAmount) || 1,
+    deadline: row.applicationEnd || null,
+    publishDate: row.createDate ? row.createDate.slice(0, 10) : null,
+    posted: row.createDate ? row.createDate.slice(0, 10) : null,
+    qualification: compactText([
+      row.civilJobEducation,
+      row.employeeJobSpecification,
+      row.educationLevelOther,
+    ]),
+    requirements: compactText([
+      row.civilJobEducation,
+      row.employeeJobSpecification,
+      row.civilJobSkill,
+      row.employeeJobSkill1,
+      row.employeeJobSkill2,
+      row.employeeJobCriteria,
+    ]),
+    contactInformation: normalizeWhitespace(row.address),
+    education: row.educationLevelOther || null,
+    type: employmentType,
+    employmentType,
+    source: source.name,
+    url: officialUrl,
+    officialUrl,
+    applyUrl: officialUrl,
+    pdfAttachments: row.fileName ? [row.fileName] : [],
+    sourceRank: SOURCE_PRIORITY.official_api,
+    sourceReliability: reliability.label,
+    sourceEndpoint: source.officialApi,
+    sourceRecordId: String(row.id),
+    rawPayload: row,
+    tags: ['JOB OCSC', row.department, row.ministry, employmentType].filter(Boolean),
+    hot: Number(row.positionAmount) >= 20,
+  }
+  job.contentHash = generateJobHash(job)
+  return job
+}
+
+function buildResponseSchema(sample) {
+  if (Array.isArray(sample)) {
+    return {
+      type: 'array',
+      itemKeys: sample[0] ? Object.keys(sample[0]).sort() : [],
+    }
+  }
+  return {
+    type: typeof sample,
+    keys: sample && typeof sample === 'object' ? Object.keys(sample).sort() : [],
+  }
+}
+
+async function fetchText(url, options = {}) {
+  const response = await fetch(url, {
+    redirect: 'manual',
+    headers: { accept: options.accept || '*/*' },
+  })
+  const text = await response.text()
+  return {
+    ok: response.ok,
+    status: response.status,
+    contentType: response.headers.get('content-type') || '',
+    location: response.headers.get('location') || null,
+    text,
+  }
+}
+
+async function discoverSource(source) {
+  const checks = []
+  const base = source.baseUrl.replace(/\/$/, '')
+  const candidatePaths = ['/api', '/api/v1', '/graphql', '/feed', '/rss', '/wp-json']
+
+  for (const path of ['/robots.txt', '/sitemap.xml', ...candidatePaths]) {
+    const url = `${base}${path}`
+    try {
+      const result = await fetchText(url)
+      checks.push({ url, status: result.status, contentType: result.contentType, location: result.location })
+    } catch (error) {
+      checks.push({ url, error: error.message })
+    }
+  }
+
+  let hiddenEndpoints
+  try {
+    const home = await fetchText(base, { accept: 'text/html' })
+    hiddenEndpoints = [
+      ...home.text.matchAll(/https:\/\/[^\s'"<>]+\/jobapi[^\s'"<>]*/g),
+      ...home.text.matchAll(/BASE_API_URL\s*=\s*'([^']+)'/g),
+    ].map((match) => match[1] || match[0])
+  } catch {
+    hiddenEndpoints = []
+  }
+
+  const endpoint = source.officialApi || hiddenEndpoints.find((url) => url.includes('/jobapi/')) || null
+  return {
+    source,
+    checks,
+    endpoint,
+    priorityType: endpoint ? 'official_api' : null,
+    hiddenEndpoints: [...new Set(hiddenEndpoints)],
+  }
+}
+
+async function ensureIntelligenceSchema(pool) {
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS organization TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS province TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS employment_type TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS qualification TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS contact_information TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS official_url TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS pdf_attachments TEXT[]`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS source_rank INTEGER`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS source_reliability TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS source_endpoint TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS source_record_id TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS content_hash TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS raw_payload JSONB`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_jobs_content_hash ON jobs(content_hash)`)
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_jobs_source_record ON jobs(source, source_record_id)`)
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_unique_content_hash ON jobs(content_hash) WHERE content_hash IS NOT NULL`)
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_unique_source_record ON jobs(source, source_record_id) WHERE source_record_id IS NOT NULL`)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS job_source_endpoints (
+      id SERIAL PRIMARY KEY,
+      source_name TEXT NOT NULL,
+      base_url TEXT NOT NULL,
+      endpoint_url TEXT NOT NULL UNIQUE,
+      priority_type TEXT NOT NULL,
+      priority_rank INTEGER NOT NULL,
+      authentication_method TEXT NOT NULL DEFAULT 'none',
+      response_schema JSONB,
+      reliability_score INTEGER NOT NULL DEFAULT 50,
+      reliability_label TEXT NOT NULL DEFAULT 'unknown',
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      last_checked_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS job_ingest_runs (
+      id SERIAL PRIMARY KEY,
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      finished_at TIMESTAMPTZ,
+      status TEXT NOT NULL DEFAULT 'running',
+      source_name TEXT,
+      endpoint_url TEXT,
+      discovered_count INTEGER NOT NULL DEFAULT 0,
+      inserted_count INTEGER NOT NULL DEFAULT 0,
+      updated_count INTEGER NOT NULL DEFAULT 0,
+      duplicate_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      summary JSONB
+    )
+  `)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS job_ingest_failures (
+      id SERIAL PRIMARY KEY,
+      run_id INTEGER REFERENCES job_ingest_runs(id) ON DELETE SET NULL,
+      source_name TEXT,
+      url TEXT,
+      parser_stage TEXT,
+      error_message TEXT,
+      raw_html TEXT,
+      screenshot_path TEXT,
+      payload JSONB,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `)
+}
+
+async function saveEndpoint(pool, source, endpointUrl, priorityType, responseSchema) {
+  const reliability = getReliability(endpointUrl)
+  await pool.query(
+    `INSERT INTO job_source_endpoints
+      (source_name, base_url, endpoint_url, priority_type, priority_rank, authentication_method, response_schema, reliability_score, reliability_label, last_checked_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+     ON CONFLICT (endpoint_url)
+     DO UPDATE SET response_schema = EXCLUDED.response_schema,
+                   reliability_score = EXCLUDED.reliability_score,
+                   reliability_label = EXCLUDED.reliability_label,
+                   last_checked_at = NOW(),
+                   updated_at = NOW()`,
+    [source.name, source.baseUrl, endpointUrl, priorityType, SOURCE_PRIORITY[priorityType], 'none', responseSchema, reliability.score, reliability.label],
+  )
+}
+
+async function upsertJob(pool, job) {
+  const exactDuplicate = await pool.query(
+    `SELECT id, title, department, posted, content_hash
+     FROM jobs
+     WHERE content_hash = $1
+        OR (source = $2 AND source_record_id = $3)
+     ORDER BY id DESC
+     LIMIT 1`,
+    [job.contentHash, job.source, job.sourceRecordId],
+  )
+  const fuzzyDuplicate = exactDuplicate.rows.length ? { rows: [] } : await pool.query(
+    `SELECT id, title, department, posted, content_hash
+     FROM jobs
+     WHERE department = $1
+       AND posted IS NOT DISTINCT FROM $2
+     ORDER BY id DESC
+     LIMIT 25`,
+    [job.department, job.posted],
+  )
+  const matched = exactDuplicate.rows[0] || fuzzyDuplicate.rows.find((row) => (
+    row.content_hash === job.contentHash
+    || titleSimilarity(row.title, job.title) >= 0.72
+  ))
+
+  const values = [
+    job.title,
+    job.department,
+    job.ministry,
+    job.category,
+    job.region,
+    job.location,
+    job.salary,
+    job.positions,
+    job.deadline,
+    job.posted,
+    job.requirements,
+    job.education,
+    job.type,
+    job.source,
+    job.url,
+    job.applyUrl,
+    job.tags,
+    job.hot,
+    job.organization,
+    job.province,
+    job.employmentType,
+    job.qualification,
+    job.contactInformation,
+    job.officialUrl,
+    job.pdfAttachments,
+    job.sourceRank,
+    job.sourceReliability,
+    job.sourceEndpoint,
+    job.sourceRecordId,
+    job.contentHash,
+    job.rawPayload,
+  ]
+
+  if (matched) {
+    await pool.query(
+      `UPDATE jobs
+       SET title = $1, department = $2, ministry = $3, category = $4, region = $5, location = $6,
+           salary = $7, positions = $8, deadline = $9, posted = $10, requirements = $11,
+           education = $12, type = $13, source = $14, url = $15, apply_url = $16, tags = $17,
+           hot = $18, organization = $19, province = $20, employment_type = $21,
+           qualification = $22, contact_information = $23, official_url = $24,
+           pdf_attachments = $25, source_rank = $26, source_reliability = $27,
+           source_endpoint = $28, source_record_id = $29, content_hash = $30,
+           raw_payload = $31, updated_at = NOW()
+       WHERE id = $32`,
+      [...values, matched.id],
+    )
+    return { action: 'updated', id: matched.id }
+  }
+
+  const inserted = await pool.query(
+    `INSERT INTO jobs
+      (title, department, ministry, category, region, location, salary, positions, deadline, posted,
+       requirements, education, type, source, url, apply_url, tags, hot, organization, province,
+       employment_type, qualification, contact_information, official_url, pdf_attachments,
+       source_rank, source_reliability, source_endpoint, source_record_id, content_hash, raw_payload)
+     VALUES
+      ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+       $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+       $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
+     RETURNING id`,
+    values,
+  )
+  return { action: 'inserted', id: inserted.rows[0].id }
+}
+
+async function ingestSource({ pool, source, dryRun = false }) {
+  const discovery = await discoverSource(source)
+  if (!discovery.endpoint) {
+    throw new Error(`No supported API/RSS/JSON endpoint found for ${source.name}`)
+  }
+
+  const response = await fetch(discovery.endpoint, { headers: { accept: 'application/json' } })
+  if (!response.ok) throw new Error(`API request failed ${response.status} for ${discovery.endpoint}`)
+  const payload = await response.json()
+  const rows = Array.isArray(payload) ? payload : payload.jobs || payload.data || []
+  const schema = buildResponseSchema(payload)
+  const jobs = rows.map((row) => mapOcscJob(row, source))
+  const summary = {
+    source: source.name,
+    endpoint: discovery.endpoint,
+    priorityType: discovery.priorityType,
+    authenticationMethod: 'none',
+    responseSchema: schema,
+    discovered: jobs.length,
+    inserted: 0,
+    updated: 0,
+    duplicates: 0,
+    failed: 0,
+    sampleJobs: jobs.slice(0, 5).map((job) => ({
+      title: job.title,
+      organization: job.organization,
+      province: job.province,
+      salary: job.salary,
+      employmentType: job.employmentType,
+      deadline: job.deadline,
+      officialUrl: job.officialUrl,
+      pdfAttachments: job.pdfAttachments,
+      contentHash: job.contentHash,
+    })),
+  }
+
+  if (dryRun || !pool) return summary
+
+  await ensureIntelligenceSchema(pool)
+  const run = await pool.query(
+    `INSERT INTO job_ingest_runs (source_name, endpoint_url) VALUES ($1, $2) RETURNING id`,
+    [source.name, discovery.endpoint],
+  )
+  const runId = run.rows[0].id
+
+  try {
+    await saveEndpoint(pool, source, discovery.endpoint, discovery.priorityType, schema)
+    for (const job of jobs) {
+      const result = await upsertJob(pool, job)
+      if (result.action === 'inserted') summary.inserted += 1
+      if (result.action === 'updated') {
+        summary.updated += 1
+        summary.duplicates += 1
+      }
+    }
+    await pool.query(
+      `UPDATE job_ingest_runs
+       SET finished_at = NOW(), status = 'success', discovered_count = $1, inserted_count = $2,
+           updated_count = $3, duplicate_count = $4, failed_count = $5, summary = $6
+       WHERE id = $7`,
+      [summary.discovered, summary.inserted, summary.updated, summary.duplicates, summary.failed, summary, runId],
+    )
+    return summary
+  } catch (error) {
+    summary.failed += 1
+    await pool.query(
+      `INSERT INTO job_ingest_failures (run_id, source_name, url, parser_stage, error_message, payload)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [runId, source.name, discovery.endpoint, 'ingest', error.message, { discovery }],
+    )
+    await pool.query(
+      `UPDATE job_ingest_runs SET finished_at = NOW(), status = 'failed', failed_count = $1, summary = $2 WHERE id = $3`,
+      [summary.failed, summary, runId],
+    )
+    throw error
+  }
+}
+
+async function runIntelligenceAgent({ pool, dryRun = false, sources = DEFAULT_SOURCES } = {}) {
+  const results = []
+  for (const source of sources) {
+    results.push(await ingestSource({ pool, source, dryRun }))
+  }
+  return {
+    generatedAt: new Date().toISOString(),
+    sourcesChecked: results.length,
+    results,
+  }
+}
+
+module.exports = {
+  DEFAULT_SOURCES,
+  SOURCE_PRIORITY,
+  buildResponseSchema,
+  discoverSource,
+  generateJobHash,
+  getReliability,
+  ingestSource,
+  mapOcscJob,
+  runIntelligenceAgent,
+  titleSimilarity,
+}

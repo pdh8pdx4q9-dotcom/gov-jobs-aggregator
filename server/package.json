@@ -11,7 +11,9 @@
     "audit:apply:seed": "node audit-apply-urls.js --seed",
     "audit:apply:seed:strict": "node audit-apply-urls.js --seed --fail-on-fallback",
     "audit:apply:json": "node audit-apply-urls.js --json",
-    "audit:apply:seed:json": "node audit-apply-urls.js --seed --json"
+    "audit:apply:seed:json": "node audit-apply-urls.js --seed --json",
+    "jobs:intel": "node run-gov-job-agent.js",
+    "jobs:intel:dry": "node run-gov-job-agent.js --dry-run"
   },
   "dependencies": {
     "cors": "^2.8.5",
