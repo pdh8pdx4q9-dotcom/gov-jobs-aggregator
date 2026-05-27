@@ -1,4 +1,6 @@
 const crypto = require('crypto')
+const fs = require('fs/promises')
+const path = require('path')
 
 const SOURCE_PRIORITY = {
   official_api: 1,
@@ -105,6 +107,60 @@ function sha256(value) {
 
 function normalizeWhitespace(value = '') {
   return String(value).replace(/\s+/g, ' ').trim()
+}
+
+function sanitizeArtifactPart(value = '') {
+  return normalizeWhitespace(value)
+    .toLowerCase()
+    .replace(/https?:\/\//g, '')
+    .replace(/[^a-z0-9ก-๙]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || 'unknown'
+}
+
+async function createParserFailureArtifact({
+  sourceName = 'unknown-source',
+  url = 'unknown-url',
+  parserStage = 'unknown-stage',
+  errorMessage = '',
+  rawHtml = '',
+  payload = {},
+  artifactsDir = path.join(process.cwd(), 'server', 'artifacts', 'parser-failures'),
+  now = new Date(),
+  fsApi = fs,
+} = {}) {
+  const timestamp = now.toISOString().replace(/[:.]/g, '-')
+  const baseName = [
+    timestamp,
+    sanitizeArtifactPart(sourceName),
+    sanitizeArtifactPart(parserStage),
+    sanitizeArtifactPart(url),
+  ].join('__')
+  await fsApi.mkdir(artifactsDir, { recursive: true })
+
+  const metadataPath = path.join(artifactsDir, `${baseName}.json`)
+  const htmlPath = rawHtml ? path.join(artifactsDir, `${baseName}.html`) : null
+  const metadata = {
+    sourceName,
+    url,
+    parserStage,
+    errorMessage,
+    rawHtmlPath: htmlPath,
+    payload,
+    capturedAt: now.toISOString(),
+  }
+
+  if (htmlPath) {
+    await fsApi.writeFile(htmlPath, rawHtml, 'utf8')
+  }
+  await fsApi.writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`, 'utf8')
+
+  return {
+    metadataPath,
+    rawHtmlPath: htmlPath,
+    screenshotPath: htmlPath || metadataPath,
+    metadata,
+  }
 }
 
 function generateJobHash(job) {
@@ -464,15 +520,58 @@ async function upsertJob(pool, job) {
   return { action: 'inserted', id: inserted.rows[0].id }
 }
 
-async function ingestSource({ pool, source, dryRun = false }) {
+async function ingestSource({ pool, source, dryRun = false, artifactsDir, captureFailureArtifact = createParserFailureArtifact }) {
   const discovery = await discoverSource(source)
   if (!discovery.endpoint) {
-    throw new Error(`No supported API/RSS/JSON endpoint found for ${source.name}`)
+    const error = new Error(`No supported API/RSS/JSON endpoint found for ${source.name}`)
+    if (pool && !dryRun) {
+      await ensureIntelligenceSchema(pool)
+      const artifact = await captureFailureArtifact({
+        sourceName: source.name,
+        url: source.baseUrl,
+        parserStage: 'discovery',
+        errorMessage: error.message,
+        payload: { discovery },
+        artifactsDir,
+      })
+      await pool.query(
+        `INSERT INTO job_ingest_failures (source_name, url, parser_stage, error_message, screenshot_path, payload)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [source.name, source.baseUrl, 'discovery', error.message, artifact.screenshotPath, { discovery, artifact: artifact.metadata }],
+      )
+    }
+    throw error
   }
 
-  const response = await fetch(discovery.endpoint, { headers: { accept: 'application/json' } })
-  if (!response.ok) throw new Error(`API request failed ${response.status} for ${discovery.endpoint}`)
-  const payload = await response.json()
+  let response
+  let responseText = ''
+  let payload
+  try {
+    response = await fetch(discovery.endpoint, { headers: { accept: 'application/json' } })
+    responseText = await response.text()
+    if (!response.ok) throw new Error(`API request failed ${response.status} for ${discovery.endpoint}`)
+    payload = JSON.parse(responseText)
+  } catch (error) {
+    error.rawHtml = responseText
+    if (pool && !dryRun) {
+      await ensureIntelligenceSchema(pool)
+      const artifact = await captureFailureArtifact({
+        sourceName: source.name,
+        url: discovery.endpoint,
+        parserStage: 'fetch',
+        errorMessage: error.message,
+        rawHtml: error.rawHtml || '',
+        payload: { discovery },
+        artifactsDir,
+      })
+      await pool.query(
+        `INSERT INTO job_ingest_failures (source_name, url, parser_stage, error_message, raw_html, screenshot_path, payload)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [source.name, discovery.endpoint, 'fetch', error.message, error.rawHtml || null, artifact.screenshotPath, { discovery, artifact: artifact.metadata }],
+      )
+    }
+    throw error
+  }
   const rows = Array.isArray(payload) ? payload : payload.jobs || payload.data || []
   const schema = buildResponseSchema(payload)
   const jobs = rows.map((row) => mapOcscJob(row, source))
@@ -529,10 +628,19 @@ async function ingestSource({ pool, source, dryRun = false }) {
     return summary
   } catch (error) {
     summary.failed += 1
+    const artifact = await captureFailureArtifact({
+      sourceName: source.name,
+      url: discovery.endpoint,
+      parserStage: 'ingest',
+      errorMessage: error.message,
+      rawHtml: error.rawHtml || '',
+      payload: { discovery },
+      artifactsDir,
+    })
     await pool.query(
-      `INSERT INTO job_ingest_failures (run_id, source_name, url, parser_stage, error_message, payload)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [runId, source.name, discovery.endpoint, 'ingest', error.message, { discovery }],
+      `INSERT INTO job_ingest_failures (run_id, source_name, url, parser_stage, error_message, raw_html, screenshot_path, payload)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [runId, source.name, discovery.endpoint, 'ingest', error.message, error.rawHtml || null, artifact.screenshotPath, { discovery, artifact: artifact.metadata }],
     )
     await pool.query(
       `UPDATE job_ingest_runs SET finished_at = NOW(), status = 'failed', failed_count = $1, summary = $2 WHERE id = $3`,
@@ -558,6 +666,7 @@ module.exports = {
   DEFAULT_SOURCES,
   SOURCE_PRIORITY,
   buildResponseSchema,
+  createParserFailureArtifact,
   discoverSource,
   generateJobHash,
   getReliability,

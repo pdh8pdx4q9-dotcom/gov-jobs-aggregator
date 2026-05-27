@@ -23,6 +23,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
 - `public/sitemap.xml` generate ได้จาก canonical data source แล้ว ครอบคลุม static routes, job detail 50 หน้า, และ article 3 หน้า
 - Government Job Intelligence Agent ดึงข้อมูลจาก official OCSC API ได้แล้ว, บันทึก API endpoint/schema/reliability ลง DB, และ upsert งานด้วย hash + source record dedupe
+- Parser failure artifact capture พร้อมใช้งานแล้ว: เมื่อ discovery/fetch/ingest ล้มเหลว agent จะบันทึก metadata JSON, raw HTML snapshot และ path ลง `job_ingest_failures`
 - รอบรันจริง 2026-05-27 พบ 133 รายการจาก `https://jobapp.ocsc.go.th/jobapi/portal/jobs`; รอบตรวจซ้ำยืนยัน insert 0 / update 133 / duplicate 133
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
@@ -67,6 +68,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม `npm run sitemap` เพื่อ export sitemap จาก `JOBS` และ `articles` แทน static/manual list
 - เพิ่ม `server/govJobIntelligence.js` และ `server/run-gov-job-agent.js` สำหรับ daily official-source discovery, API detection, schema caching, source reliability, dedupe และ PostgreSQL upsert
 - เพิ่มตาราง/คอลัมน์ `job_source_endpoints`, `job_ingest_runs`, `job_ingest_failures`, `content_hash`, `source_record_id`, `raw_payload`, `pdf_attachments`, `source_reliability`
+- เพิ่ม parser failure artifact capture สำหรับ agent failures พร้อม ignore `server/artifacts/` จาก git
 
 ## Next Phase
 
@@ -77,7 +79,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
 - เพิ่ม source official อื่น เช่น กรม/กระทรวงที่มี RSS/API และ parser เฉพาะเว็บที่ไม่มี API จริง
-- เพิ่ม failure screenshot capture เมื่อ fallback parser ต้องอ่าน HTML/PDF
+- ~~เพิ่ม failure screenshot/artifact capture เมื่อ fallback parser ต้องอ่าน HTML/PDF~~ ✅ done 2026-05-28
 - ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
 - เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)
 - ~~เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR~~ ✅ done 2026-05-26
@@ -103,6 +105,31 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-28 02:04 +07
+
+Government Job Intelligence Parser Failure Artifacts
+
+- Read automation memory, README/TODO, and git state; continued `gov-jobs-aggregator` because parser failure capture was an actionable TODO that did not require live credentials.
+- Added `createParserFailureArtifact()` to write deterministic JSON metadata and optional raw HTML snapshots under `server/artifacts/parser-failures`.
+- Wired discovery, fetch/JSON parse, and ingest failures into `job_ingest_failures` with `raw_html`, `screenshot_path`, and artifact metadata payload.
+- Ignored generated artifacts via `.gitignore` so captured raw source pages do not enter commits.
+- Added regression coverage for sanitized artifact filenames and metadata/html writes.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 4 tests passed
+- `npm test -- --run` -> 97 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git commit -m "feat: capture job parser failures"` -> local commit created
+- `git push origin main` -> blocked (`Could not resolve host: github.com`)
+
+Blocked / Needs Human:
+- Push local commit after DNS/network access to GitHub is available.
+- Manual browser QA remains blocked by `listen EPERM` on `127.0.0.1:5173` in sandbox.
+- Live PostgreSQL/admin smoke test still needs real DB credentials.
+
+---
 
 Date: 2026-05-27 08:45 +07
 

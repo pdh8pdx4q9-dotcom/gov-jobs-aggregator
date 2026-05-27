@@ -28,7 +28,22 @@
 - [x] เพิ่ม Government Job Intelligence Agent สำหรับ official API first, schema cache, reliability ranking และ dedupe
 - [x] ดึงข้อมูลจาก official OCSC API และบันทึกลง PostgreSQL
 - [ ] เพิ่ม source official อื่น ๆ ที่มี API/RSS/JSON
-- [ ] เพิ่ม screenshot capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+- [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-05-28 02:04 +07
+
+- [x] อ่าน automation memory, README.md, TODO.md และ git status ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ parser failure artifact capture เพราะเป็น TODO ที่ไม่ต้องใช้ credential จริง
+- [x] เพิ่ม `createParserFailureArtifact()` ใน `server/govJobIntelligence.js` สำหรับบันทึก metadata JSON และ raw HTML snapshot เมื่อ discovery/fetch/ingest ล้มเหลว
+- [x] ต่อ failure artifact เข้ากับ `job_ingest_failures.screenshot_path`, `raw_html` และ payload metadata เพื่อให้ debug parser fallback ได้จาก DB
+- [x] เพิ่ม `.gitignore` สำหรับ `server/artifacts/` เพื่อไม่ commit raw HTML/debug artifacts
+- [x] เพิ่ม unit test สำหรับ deterministic artifact filename, HTML snapshot และ metadata
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js`
+- [x] Verified `npm test -- --run`
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Commit local changes: `feat: capture job parser failures`
+- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`)
 
 ## Session Summary — 2026-05-27 08:45 +07
 

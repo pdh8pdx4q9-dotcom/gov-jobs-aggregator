@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 const {
   SOURCE_PRIORITY,
+  createParserFailureArtifact,
   generateJobHash,
   getReliability,
   mapOcscJob,
@@ -59,5 +60,35 @@ describe('government job intelligence helpers', () => {
 
     expect(generateJobHash(job)).toBe(generateJobHash(sameJob))
     expect(titleSimilarity(job.title, 'สำนักงานนโยบายและแผนการขนส่งและจราจร รับสมัครวิศวกรโยธา')).toBeGreaterThan(0.7)
+  })
+
+  it('creates deterministic parser failure artifacts with sanitized file names', async () => {
+    const writes = []
+    const fsApi = {
+      mkdir: async (dir, options) => writes.push({ type: 'mkdir', dir, options }),
+      writeFile: async (file, content, encoding) => writes.push({ type: 'writeFile', file, content, encoding }),
+    }
+
+    const artifact = await createParserFailureArtifact({
+      sourceName: 'JOB OCSC',
+      url: 'https://job.ocsc.go.th/search?q=งานราชการ',
+      parserStage: 'html fallback',
+      errorMessage: 'missing job list',
+      rawHtml: '<html><body>unexpected</body></html>',
+      payload: { status: 200 },
+      artifactsDir: '/tmp/parser-failures',
+      now: new Date('2026-05-28T02:30:00.000Z'),
+      fsApi,
+    })
+
+    expect(writes[0]).toEqual({
+      type: 'mkdir',
+      dir: '/tmp/parser-failures',
+      options: { recursive: true },
+    })
+    expect(artifact.rawHtmlPath).toContain('2026-05-28T02-30-00-000Z__job-ocsc__html-fallback__job-ocsc-go-th-search-q-งานราชการ.html')
+    expect(artifact.screenshotPath).toBe(artifact.rawHtmlPath)
+    expect(writes.some((entry) => entry.file === artifact.rawHtmlPath && entry.content.includes('unexpected'))).toBe(true)
+    expect(writes.some((entry) => entry.file === artifact.metadataPath && entry.content.includes('"missing job list"'))).toBe(true)
   })
 })
