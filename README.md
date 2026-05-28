@@ -24,6 +24,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - `public/sitemap.xml` generate ได้จาก canonical data source แล้ว ครอบคลุม static routes, job detail 50 หน้า, และ article 3 หน้า
 - Government Job Intelligence Agent ดึงข้อมูลจาก official OCSC API ได้แล้ว, บันทึก API endpoint/schema/reliability ลง DB, และ upsert งานด้วย hash + source record dedupe
 - Parser failure artifact capture พร้อมใช้งานแล้ว: เมื่อ discovery/fetch/ingest ล้มเหลว agent จะบันทึก metadata JSON, raw HTML snapshot และ path ลง `job_ingest_failures`
+- Intelligence agent มี source parser registry แล้ว: OCSC ใช้ `ocsc_api`, source JSON ทั่วไปใช้ `standard_json_jobs` เพื่อไม่ map ข้อมูลกรม/กระทรวงอื่นผิดเป็น schema ของ OCSC
 - รอบรันจริง 2026-05-27 พบ 133 รายการจาก `https://jobapp.ocsc.go.th/jobapi/portal/jobs`; รอบตรวจซ้ำยืนยัน insert 0 / update 133 / duplicate 133
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
@@ -69,11 +70,13 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม `server/govJobIntelligence.js` และ `server/run-gov-job-agent.js` สำหรับ daily official-source discovery, API detection, schema caching, source reliability, dedupe และ PostgreSQL upsert
 - เพิ่มตาราง/คอลัมน์ `job_source_endpoints`, `job_ingest_runs`, `job_ingest_failures`, `content_hash`, `source_record_id`, `raw_payload`, `pdf_attachments`, `source_reliability`
 - เพิ่ม parser failure artifact capture สำหรับ agent failures พร้อม ignore `server/artifacts/` จาก git
+- เพิ่ม source parser registry และ `standard_json_jobs` mapper สำหรับ official JSON feeds ที่ไม่ได้ใช้ OCSC schema
 
 ## Next Phase
 
 - รัน `npm --prefix server run audit:apply:strict` บนเครื่องหรือ runner ที่เข้าถึง PostgreSQL จริงได้
-- เติม source-specific parser สำหรับแหล่งที่ยัง fallback ไป `official_source`
+- ~~เติม source-specific parser foundation สำหรับ official JSON feeds ที่ไม่ใช่ OCSC~~ ✅ done 2026-05-28
+- เพิ่ม parser เฉพาะเว็บ HTML/PDF ของกรม/กระทรวงที่ไม่มี API จริง
 - รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
@@ -105,6 +108,32 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-28 09:06 +07
+
+Government Job Intelligence Source Parser Registry
+
+- Read automation memory, README, git state, and existing intelligence agent code; continued `gov-jobs-aggregator` because `thai-invest-calculator` was blocked by data/network/manual QA and this README still had an actionable parser TODO.
+- Added `SOURCE_PARSERS` with `ocsc_api` and `standard_json_jobs`, plus `getSourceParser()` so each official source can choose its own mapper.
+- Added `mapStandardJsonJob()` for common official JSON field names (`title`, `department`, `agency`, `deadline`, `url`, `positions`, tags) without assuming OCSC row names.
+- Updated ingest flow to use parser-specific accept headers, response type, row extraction, priority type, and mapper.
+- Added regression tests for standard JSON mapping and dry-run ingest with a configured parser.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 6 tests passed
+- `npm --prefix server run audit:apply:seed -- --json` -> 50 seed jobs, 0 fallback/missing
+- `npm test -- --run` -> 99 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git commit -m "feat: add source parser registry"` -> local commit created
+- `git push origin main` -> blocked (`Could not resolve host: github.com`)
+
+Blocked / Needs Human:
+- Push local commits after DNS/network access to GitHub is available.
+- Live PostgreSQL/admin smoke test still needs real DB credentials.
+- HTML/PDF parser work needs selected official source pages or live access.
+
+---
 
 Date: 2026-05-28 02:04 +07
 

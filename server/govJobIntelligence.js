@@ -18,6 +18,7 @@ const DEFAULT_SOURCES = [
     baseUrl: 'https://job.ocsc.go.th',
     officialApi: 'https://jobapp.ocsc.go.th/jobapi/portal/jobs',
     organization: 'สำนักงาน ก.พ.',
+    parser: 'ocsc_api',
   },
 ]
 
@@ -280,6 +281,103 @@ function mapOcscJob(row, source) {
   return job
 }
 
+function getFirstValue(row, keys, fallback = null) {
+  for (const key of keys) {
+    const value = row && row[key]
+    if (value !== undefined && value !== null && normalizeWhitespace(value) !== '') return value
+  }
+  return fallback
+}
+
+function normalizeDate(value) {
+  const text = normalizeWhitespace(value)
+  if (!text) return null
+  const isoMatch = text.match(/\d{4}-\d{2}-\d{2}/)
+  if (isoMatch) return isoMatch[0]
+  const slashMatch = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+  if (!slashMatch) return text
+  const [, day, month, rawYear] = slashMatch
+  const year = Number(rawYear) > 2400 ? Number(rawYear) - 543 : Number(rawYear)
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+}
+
+function normalizeTags(value) {
+  if (Array.isArray(value)) return value.map(normalizeWhitespace).filter(Boolean)
+  return normalizeWhitespace(value).split(/[,|]/).map(normalizeWhitespace).filter(Boolean)
+}
+
+function mapStandardJsonJob(row, source) {
+  const organization = normalizeWhitespace(getFirstValue(row, ['organization', 'department', 'agency', 'office'], source.organization || source.name))
+  const title = normalizeWhitespace(getFirstValue(row, ['title', 'position', 'name'], `${organization} รับสมัครงานราชการ`))
+  const address = normalizeWhitespace(getFirstValue(row, ['address', 'location', 'province'], ''))
+  const province = inferProvince(address)
+  const officialUrl = normalizeUrl(getFirstValue(row, ['officialUrl', 'url', 'link', 'applyUrl'], source.baseUrl)) || source.baseUrl
+  const posted = normalizeDate(getFirstValue(row, ['posted', 'publishDate', 'createdAt', 'created_at', 'date']))
+  const deadline = normalizeDate(getFirstValue(row, ['deadline', 'applicationEnd', 'closeDate', 'closedAt', 'endDate']))
+  const employmentType = normalizeWhitespace(getFirstValue(row, ['employmentType', 'type', 'jobType'], 'ไม่ระบุ'))
+  const reliability = getReliability(source.officialApi || source.baseUrl)
+  const rawPositions = getFirstValue(row, ['positions', 'positionAmount', 'vacancy', 'vacancies'], 1)
+  const job = {
+    title,
+    organization,
+    department: organization,
+    ministry: normalizeWhitespace(getFirstValue(row, ['ministry', 'parentAgency'], organization)),
+    category: normalizeWhitespace(getFirstValue(row, ['category'], 'central')),
+    region: inferRegion(province),
+    location: province === 'ไม่ระบุ' ? address || 'ไม่ระบุ' : province,
+    province,
+    salary: normalizeWhitespace(getFirstValue(row, ['salary', 'salaryText'], '')) || null,
+    positions: Number(rawPositions) || 1,
+    deadline,
+    publishDate: posted,
+    posted,
+    qualification: normalizeWhitespace(getFirstValue(row, ['qualification', 'education'], '')),
+    requirements: normalizeWhitespace(getFirstValue(row, ['requirements', 'description', 'detail'], '')),
+    contactInformation: normalizeWhitespace(getFirstValue(row, ['contactInformation', 'contact', 'address'], '')),
+    education: normalizeWhitespace(getFirstValue(row, ['education'], '')) || null,
+    type: employmentType,
+    employmentType,
+    source: source.name,
+    url: officialUrl,
+    officialUrl,
+    applyUrl: normalizeUrl(getFirstValue(row, ['applyUrl', 'apply_url'], officialUrl)) || officialUrl,
+    pdfAttachments: normalizeTags(getFirstValue(row, ['pdfAttachments', 'attachments', 'files'], [])),
+    sourceRank: SOURCE_PRIORITY.structured_json,
+    sourceReliability: reliability.label,
+    sourceEndpoint: source.officialApi || source.baseUrl,
+    sourceRecordId: String(getFirstValue(row, ['id', 'sourceRecordId', 'source_record_id', 'code'], sha256(JSON.stringify(row)).slice(0, 16))),
+    rawPayload: row,
+    tags: normalizeTags(getFirstValue(row, ['tags'], [source.name, organization, employmentType])),
+    hot: Number(rawPositions) >= 20,
+  }
+  job.contentHash = generateJobHash(job)
+  return job
+}
+
+const SOURCE_PARSERS = {
+  ocsc_api: {
+    accept: 'application/json',
+    responseType: 'json',
+    priorityType: 'official_api',
+    getRows: (payload) => (Array.isArray(payload) ? payload : payload.jobs || payload.data || []),
+    mapRow: mapOcscJob,
+  },
+  standard_json_jobs: {
+    accept: 'application/json',
+    responseType: 'json',
+    priorityType: 'structured_json',
+    getRows: (payload) => {
+      if (Array.isArray(payload)) return payload
+      return payload.jobs || payload.items || payload.data || payload.results || []
+    },
+    mapRow: mapStandardJsonJob,
+  },
+}
+
+function getSourceParser(source) {
+  return SOURCE_PARSERS[source.parser || 'ocsc_api']
+}
+
 function buildResponseSchema(sample) {
   if (Array.isArray(sample)) {
     return {
@@ -334,12 +432,13 @@ async function discoverSource(source) {
     hiddenEndpoints = []
   }
 
+  const parser = getSourceParser(source)
   const endpoint = source.officialApi || hiddenEndpoints.find((url) => url.includes('/jobapi/')) || null
   return {
     source,
     checks,
     endpoint,
-    priorityType: endpoint ? 'official_api' : null,
+    priorityType: endpoint && parser ? parser.priorityType : null,
     hiddenEndpoints: [...new Set(hiddenEndpoints)],
   }
 }
@@ -521,6 +620,9 @@ async function upsertJob(pool, job) {
 }
 
 async function ingestSource({ pool, source, dryRun = false, artifactsDir, captureFailureArtifact = createParserFailureArtifact }) {
+  const parser = getSourceParser(source)
+  if (!parser) throw new Error(`Unsupported source parser "${source.parser}" for ${source.name}`)
+
   const discovery = await discoverSource(source)
   if (!discovery.endpoint) {
     const error = new Error(`No supported API/RSS/JSON endpoint found for ${source.name}`)
@@ -547,10 +649,10 @@ async function ingestSource({ pool, source, dryRun = false, artifactsDir, captur
   let responseText = ''
   let payload
   try {
-    response = await fetch(discovery.endpoint, { headers: { accept: 'application/json' } })
+    response = await fetch(discovery.endpoint, { headers: { accept: parser.accept } })
     responseText = await response.text()
     if (!response.ok) throw new Error(`API request failed ${response.status} for ${discovery.endpoint}`)
-    payload = JSON.parse(responseText)
+    payload = parser.responseType === 'json' ? JSON.parse(responseText) : responseText
   } catch (error) {
     error.rawHtml = responseText
     if (pool && !dryRun) {
@@ -572,9 +674,9 @@ async function ingestSource({ pool, source, dryRun = false, artifactsDir, captur
     }
     throw error
   }
-  const rows = Array.isArray(payload) ? payload : payload.jobs || payload.data || []
+  const rows = parser.getRows(payload)
   const schema = buildResponseSchema(payload)
-  const jobs = rows.map((row) => mapOcscJob(row, source))
+  const jobs = rows.map((row) => parser.mapRow(row, source))
   const summary = {
     source: source.name,
     endpoint: discovery.endpoint,
@@ -665,13 +767,16 @@ async function runIntelligenceAgent({ pool, dryRun = false, sources = DEFAULT_SO
 module.exports = {
   DEFAULT_SOURCES,
   SOURCE_PRIORITY,
+  SOURCE_PARSERS,
   buildResponseSchema,
   createParserFailureArtifact,
   discoverSource,
   generateJobHash,
   getReliability,
+  getSourceParser,
   ingestSource,
   mapOcscJob,
+  mapStandardJsonJob,
   runIntelligenceAgent,
   titleSimilarity,
 }

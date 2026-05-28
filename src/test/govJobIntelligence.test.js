@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const {
@@ -7,7 +7,9 @@ const {
   createParserFailureArtifact,
   generateJobHash,
   getReliability,
+  ingestSource,
   mapOcscJob,
+  mapStandardJsonJob,
   titleSimilarity,
 } = require('../../server/govJobIntelligence')
 
@@ -35,6 +37,10 @@ const ocscRow = {
 }
 
 describe('government job intelligence helpers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('maps official OCSC API rows to project job records', () => {
     const job = mapOcscJob(ocscRow, source)
 
@@ -60,6 +66,80 @@ describe('government job intelligence helpers', () => {
 
     expect(generateJobHash(job)).toBe(generateJobHash(sameJob))
     expect(titleSimilarity(job.title, 'สำนักงานนโยบายและแผนการขนส่งและจราจร รับสมัครวิศวกรโยธา')).toBeGreaterThan(0.7)
+  })
+
+  it('maps standard JSON source rows without assuming the OCSC schema', () => {
+    const standardSource = {
+      name: 'MOPH Jobs',
+      baseUrl: 'https://www.moph.go.th',
+      officialApi: 'https://www.moph.go.th/api/jobs',
+      parser: 'standard_json_jobs',
+      organization: 'กระทรวงสาธารณสุข',
+    }
+    const job = mapStandardJsonJob({
+      id: 'moph-001',
+      title: 'นักวิชาการสาธารณสุข',
+      agency: 'โรงพยาบาลสุโขทัย',
+      ministry: 'กระทรวงสาธารณสุข',
+      province: 'สุโขทัย',
+      salary: '18,000 บาท',
+      deadline: '30/06/2569',
+      url: 'https://www.moph.go.th/jobs/moph-001',
+      tags: 'สาธารณสุข, สุโขทัย',
+      positions: 24,
+    }, standardSource)
+
+    expect(job.title).toBe('นักวิชาการสาธารณสุข')
+    expect(job.department).toBe('โรงพยาบาลสุโขทัย')
+    expect(job.province).toBe('สุโขทัย')
+    expect(job.deadline).toBe('2026-06-30')
+    expect(job.sourceRank).toBe(SOURCE_PRIORITY.structured_json)
+    expect(job.sourceRecordId).toBe('moph-001')
+    expect(job.hot).toBe(true)
+  })
+
+  it('uses the configured source parser during dry-run ingest', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (String(url).endsWith('/robots.txt')) {
+        return new Response('', { status: 404 })
+      }
+      if (String(url).endsWith('/sitemap.xml')) {
+        return new Response('', { status: 404 })
+      }
+      if (String(url).includes('/api/jobs')) {
+        return new Response(JSON.stringify({
+          items: [
+            {
+              id: 'dept-001',
+              title: 'เจ้าพนักงานธุรการ',
+              department: 'สำนักงานจังหวัดสุโขทัย',
+              province: 'สุโขทัย',
+              deadline: '2026-07-15',
+              url: 'https://example.go.th/jobs/dept-001',
+            },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } })
+    }))
+
+    const summary = await ingestSource({
+      dryRun: true,
+      source: {
+        name: 'Sukhothai Province Jobs',
+        baseUrl: 'https://example.go.th',
+        officialApi: 'https://example.go.th/api/jobs',
+        parser: 'standard_json_jobs',
+      },
+    })
+
+    expect(summary.priorityType).toBe('structured_json')
+    expect(summary.discovered).toBe(1)
+    expect(summary.sampleJobs[0]).toMatchObject({
+      title: 'เจ้าพนักงานธุรการ',
+      organization: 'สำนักงานจังหวัดสุโขทัย',
+      province: 'สุโขทัย',
+    })
   })
 
   it('creates deterministic parser failure artifacts with sanitized file names', async () => {
