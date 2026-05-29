@@ -27,8 +27,163 @@
 - [ ] ทำ live smoke test กับ PostgreSQL และ admin credentials จริง
 - [x] เพิ่ม Government Job Intelligence Agent สำหรับ official API first, schema cache, reliability ranking และ dedupe
 - [x] ดึงข้อมูลจาก official OCSC API และบันทึกลง PostgreSQL
-- [ ] เพิ่ม source official อื่น ๆ ที่มี API/RSS/JSON
+- [x] เพิ่ม parser foundation สำหรับ source official อื่น ๆ ที่มี API/JSON/RSS/Atom
+- [x] เพิ่ม HTML/PDF parser foundation สำหรับหน้า official job announcement ที่ไม่มี API/RSS
+- [x] เพิ่ม source catalog JSON loader เพื่อเพิ่ม official sources ได้โดยไม่ต้องแก้ code agent
+- [x] เพิ่ม source catalog validation กัน catalog ว่าง, source name ซ้ำ และ endpoint ซ้ำ
+- [x] เพิ่ม strict source catalog validation กัน placeholder/example และ non-official domain ก่อน live ingest
+- [x] สร้าง production source catalog seed จาก official JOB OCSC endpoint และรัน strict validation ผ่าน
+- [x] เพิ่ม production ingest preflight command สำหรับ strict catalog + dry-run ก่อน live DB ingest
+- [x] เพิ่ม offline source readiness report สำหรับ production catalog ก่อน live ingest
+- [ ] Verify และเพิ่มรายการ source official จริงของกรม/กระทรวงที่มี API/RSS/JSON เมื่อ network access พร้อม
+- [ ] Verify หน้า official HTML/PDF รายหน่วยงานจริง แล้วเพิ่ม source-specific parser ถ้าจำเป็น
 - [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-05-29 14:04 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, validator CLI, intelligence runner, package scripts และ tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ offline source readiness report แทนเพิ่ม URL ที่ยัง verify ไม่ได้
+- [x] เพิ่ม `--readiness` mode ใน `server/validate-job-sources.js`
+- [x] เพิ่ม readiness output: endpoint host coverage, strict-domain checks, parser families, warnings และ manual review queue
+- [x] เพิ่ม `npm --prefix server run jobs:sources:readiness`
+- [x] เพิ่ม regression tests สำหรับ readiness CLI parsing, production catalog warnings และ manual review flags ของ HTML/RSS/JSON sources
+- [x] Verified `node --check server/validate-job-sources.js && node --check server/run-gov-job-agent.js`
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 24 tests passed
+- [x] Verified `npm --prefix server run jobs:sources:readiness` — passed, status `ready_with_warnings`, strict true, 1 source
+- [x] Verified `npm test -- --run` — 16 files, 117 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] เพิ่ม source official จริงหลัง network/live page verification พร้อม
+- [ ] Re-run `npm --prefix server run jobs:intel:preflight` บน runner ที่มี network ก่อน live DB ingest
+
+## Session Summary — 2026-05-29 13:04 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, runner CLI, validator CLI, package scripts และ tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือก production ingest preflight แทนเพิ่ม source URL ที่ยัง verify ไม่ได้
+- [x] เพิ่ม `--preflight` ใน `server/run-gov-job-agent.js` ให้บังคับ dry-run, strict source catalog และ default ไปที่ `job-sources.production.json`
+- [x] เพิ่ม `--strict` parsing ใน intelligence runner เพื่อใช้กับ dry-run custom source catalog ได้
+- [x] export `parseAgentOptions()` เพื่อ regression test CLI behavior
+- [x] เพิ่ม `npm --prefix server run jobs:intel:preflight`
+- [x] เพิ่ม regression tests สำหรับ preflight options, custom dry-run source, strict env และ missing `--sources`
+- [x] Verified `node --check server/run-gov-job-agent.js`
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 22 tests passed
+- [x] Verified `npm --prefix server run jobs:sources:validate:production` — passed, strict true, 1 source
+- [x] Verified `npm test -- --run` — 16 files, 115 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] Ran `npm --prefix server run jobs:intel:preflight` — runner works but sandbox returned `fetch failed` when fetching live OCSC endpoint
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] Re-run `npm --prefix server run jobs:intel:preflight` บน runner ที่มี network ก่อน live DB ingest
+
+## Session Summary — 2026-05-29 12:05 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, validator CLI, agent runner, package scripts และ tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือก production catalog seed แบบ conservative แทนเพิ่ม URL กรม/กระทรวงที่ยัง verify format ไม่ครบ
+- [x] ตรวจ official OCSC/JOB OCSC web presence จาก search result ก่อนใช้ endpoint เดิมเป็น production seed
+- [x] เพิ่ม `server/job-sources.production.json` สำหรับ live source catalog เริ่มต้น
+- [x] เพิ่ม `npm --prefix server run jobs:sources:validate:production`
+- [x] แก้ `parseSourcesFile()` ให้รองรับ positional file หลัง flag เช่น `--strict job-sources.production.json`
+- [x] เพิ่ม regression test สำหรับ production catalog strict validation และ CLI positional parsing หลัง `--strict`
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 21 tests passed
+- [x] Verified `npm --prefix server run jobs:sources:validate:production` — passed, strict true, 1 source
+- [x] Verified `npm --prefix server run jobs:sources:validate:strict -- job-sources.example.json` — failed as expected เพราะ example catalog มี placeholder endpoint
+- [x] Verified `npm test -- --run` — 16 files, 114 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] เพิ่ม source กรม/กระทรวง/จังหวัดอื่นหลัง verify URL และ parser format ทีละ source
+
+## Session Summary — 2026-05-29 11:05 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, source catalog validator, agent runner, package scripts และ tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือก strict production validation แทนเพิ่ม source จริงที่ยัง verify ไม่ได้
+- [x] เพิ่ม strict mode ใน `validateSourceCatalog()` และ `loadSourcesFromFile()`
+- [x] Reject placeholder/example endpoint ใน strict mode เพื่อกัน sample catalog หลุดเข้า live run
+- [x] Reject endpoint ที่ไม่ใช่ official `.go.th` หรือ `.or.th` ใน strict mode
+- [x] เพิ่ม `--strict`, `JOB_SOURCES_STRICT=1` และ field `strict` ใน output ของ validator CLI
+- [x] เพิ่ม `npm --prefix server run jobs:sources:validate:strict -- <file>`
+- [x] ตั้ง custom source file ใน live agent ให้ใช้ strict mode อัตโนมัติเมื่อไม่ใช่ dry-run
+- [x] เพิ่ม regression tests สำหรับ strict placeholder rejection, third-party rejection, official domain acceptance และ CLI strict parsing
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 20 tests passed
+- [x] Verified `npm --prefix server run jobs:sources:validate -- job-sources.example.json` — passed
+- [x] Verified `npm --prefix server run jobs:sources:validate:strict -- job-sources.example.json` — failed as expected เพราะ example catalog มี placeholder endpoint
+- [x] Verified `npm test -- --run` — 16 files, 113 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] สร้าง production source catalog จริงจาก URL official ที่ verify แล้ว และรัน strict validation ให้ผ่าน
+
+## Session Summary — 2026-05-29 10:02 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, diff ปัจจุบัน และ validator CLI ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือก harden source catalog validation แทนเพิ่ม source จริงที่ยัง verify ไม่ได้
+- [x] เพิ่ม `validateSourceCatalog()` สำหรับ validate ทั้ง catalog ก่อน daily ingest ใช้งาน
+- [x] Reject catalog ว่าง เพื่อกัน dry-run/live run ที่ดูเหมือนสำเร็จแต่ไม่มี source coverage
+- [x] Reject source name ซ้ำหลัง normalize whitespace/case
+- [x] Reject effective endpoint ซ้ำ โดยใช้ `officialApi` หรือ fallback เป็น `baseUrl`
+- [x] เพิ่ม regression tests สำหรับ empty catalog, duplicate name และ duplicate endpoint
+- [x] อัปเดต README เพิ่มคำสั่ง `npm --prefix server run jobs:sources:validate -- job-sources.example.json`
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 19 tests passed
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] เพิ่ม production source catalog จริงหลังมี network access และ URL official ที่ verify แล้ว
+
+## Session Summary — 2026-05-29 09:21 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status และ intelligence agent code ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ config-driven source catalog แทนเพิ่ม source จริงที่ยัง verify ไม่ได้
+- [x] เพิ่ม `loadSourcesFromFile()` สำหรับอ่าน JSON catalog ทั้งรูปแบบ array และ `{ "sources": [] }`
+- [x] เพิ่ม validation ว่า source ต้องมี `name`, `baseUrl` และ parser ต้องอยู่ใน registry ที่รองรับ
+- [x] อัปเดต `server/run-gov-job-agent.js` ให้รับ `--sources <file>` และ `JOB_SOURCES_FILE`
+- [x] เพิ่ม `server/job-sources.example.json` เป็นตัวอย่าง OCSC/RSS/HTML source configuration
+- [x] เพิ่ม tests สำหรับ source catalog loading และ unsupported parser rejection
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 15 tests passed
+- [x] Verified `npm test -- --run` — 108 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] เพิ่ม production source catalog จริงหลังมี network access และ URL official ที่ verify แล้ว
+
+## Session Summary — 2026-05-29 00:04 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status และ intelligence parser code ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ HTML/PDF parser foundation แทน site-specific scraper ที่ยังไม่มี source page ให้ verify
+- [x] เพิ่ม `resolveUrl()` สำหรับแปลง relative URL จาก official endpoint/base URL เป็น canonical URL
+- [x] เพิ่ม `parseHtmlJobItems()` สำหรับดึงลิงก์ประกาศที่น่าจะเป็นงานจาก HTML แบบ conservative
+- [x] เพิ่ม `mapHtmlJob()` สำหรับ normalize HTML/PDF announcement เป็น job record พร้อม `sourceRank = html_page`, stable source record ID และ PDF attachment detection
+- [x] เพิ่ม parser registry key `html_job_list` ให้ `ingestSource()` ใช้งานได้ใน dry-run/live flow เดิม
+- [x] เพิ่ม tests สำหรับ HTML parser, HTML job mapping, dry-run ingest ผ่าน registry และ relative URL resolving
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 13 tests passed
+- [x] Verified `npm test -- --run` — 106 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] Verify live official HTML/PDF pages เมื่อ environment มี network access และมี source page จริง
+- [ ] Push local commits/changes หลัง network resolve `github.com` ได้
+
+## Session Summary — 2026-05-28 23:04 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status และ source parser code ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ RSS/Atom parser foundation เพราะช่วยขยาย official source coverage โดยไม่ต้องใช้ credential/network
+- [x] เพิ่ม XML helper สำหรับ CDATA/entity decoding, tag/attribute extraction และ HTML stripping ใน feed content
+- [x] เพิ่ม `parseRssItems()` รองรับ RSS `<item>` และ Atom `<entry>`
+- [x] เพิ่ม `mapRssJob()` สำหรับ normalize feed item เป็น job record พร้อม `sourceRank = rss_feed`, stable source record ID และ PDF attachment detection
+- [x] เพิ่ม parser registry key `rss_jobs` ให้ `ingestSource()` ใช้งานได้ใน dry-run/live flow เดิม
+- [x] เพิ่ม tests สำหรับ RSS parsing, Atom parsing, RSS job mapping และ dry-run ingest ผ่าน registry
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 9 tests passed
+- [x] Verified `npm test -- --run` — 102 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] ไม่ commit ตามคำสั่งผู้ใช้
+- [ ] Verify live official RSS/API feeds เมื่อ environment มี network access
+- [ ] Push local commits/changes หลัง network resolve `github.com` ได้
 
 ## Session Summary — 2026-05-28 02:04 +07
 

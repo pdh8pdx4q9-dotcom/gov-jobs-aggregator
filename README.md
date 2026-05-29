@@ -25,6 +25,14 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Government Job Intelligence Agent ดึงข้อมูลจาก official OCSC API ได้แล้ว, บันทึก API endpoint/schema/reliability ลง DB, และ upsert งานด้วย hash + source record dedupe
 - Parser failure artifact capture พร้อมใช้งานแล้ว: เมื่อ discovery/fetch/ingest ล้มเหลว agent จะบันทึก metadata JSON, raw HTML snapshot และ path ลง `job_ingest_failures`
 - Intelligence agent มี source parser registry แล้ว: OCSC ใช้ `ocsc_api`, source JSON ทั่วไปใช้ `standard_json_jobs` เพื่อไม่ map ข้อมูลกรม/กระทรวงอื่นผิดเป็น schema ของ OCSC
+- Intelligence agent รองรับ official RSS/Atom feeds แล้วผ่าน parser `rss_jobs` พร้อม normalize เป็น job records, source rank `rss_feed`, และจับ PDF link จาก feed item
+- Intelligence agent รองรับ official HTML job-list/PDF announcement pages แบบ conservative แล้วผ่าน parser `html_job_list`
+- Intelligence agent รองรับ source catalog แบบ JSON แล้ว ใช้ `--sources` หรือ `JOB_SOURCES_FILE` เพื่อเพิ่ม API/RSS/HTML official sources โดยไม่ต้องแก้ code
+- Source catalog validation กัน catalog ว่าง, source name ซ้ำ และ endpoint ซ้ำแล้ว เพื่อลด daily ingest misconfiguration
+- Source catalog strict validation พร้อมสำหรับ production แล้ว: กัน placeholder/example domains และบังคับ endpoint เป็น official `.go.th` หรือ `.or.th` ก่อน live daily ingest
+- Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint ที่ parser รองรับแน่นอน
+- Production ingest preflight command พร้อมแล้ว: `npm --prefix server run jobs:intel:preflight` จะบังคับ strict source catalog, ใช้ production catalog default, และรัน dry-run โดยไม่แตะ PostgreSQL
+- Production source readiness report พร้อมแล้ว: `npm --prefix server run jobs:sources:readiness` ตรวจ catalog แบบ offline ไม่ใช้ network/DB และบอก coverage warnings ก่อน live ingest
 - รอบรันจริง 2026-05-27 พบ 133 รายการจาก `https://jobapp.ocsc.go.th/jobapi/portal/jobs`; รอบตรวจซ้ำยืนยัน insert 0 / update 133 / duplicate 133
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
@@ -71,12 +79,22 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่มตาราง/คอลัมน์ `job_source_endpoints`, `job_ingest_runs`, `job_ingest_failures`, `content_hash`, `source_record_id`, `raw_payload`, `pdf_attachments`, `source_reliability`
 - เพิ่ม parser failure artifact capture สำหรับ agent failures พร้อม ignore `server/artifacts/` จาก git
 - เพิ่ม source parser registry และ `standard_json_jobs` mapper สำหรับ official JSON feeds ที่ไม่ได้ใช้ OCSC schema
+- เพิ่ม `rss_jobs` parser สำหรับ official RSS/Atom feeds พร้อม XML entity/CDATA handling, Atom link/category support, และ tests
+- เพิ่ม `html_job_list` parser สำหรับหน้า official HTML/PDF announcement พร้อม relative URL resolving, PDF attachment detection, และ tests
+- เพิ่ม source catalog loader และ `server/job-sources.example.json` สำหรับ config-driven official source onboarding
+- เพิ่ม `npm --prefix server run jobs:sources:validate -- <file>` สำหรับตรวจ source catalog ก่อนใช้กับ daily agent
+- เพิ่ม `npm --prefix server run jobs:sources:validate:strict -- <file>` สำหรับตรวจ production catalog ว่าไม่มี placeholder และ endpoint เป็น official Thai government/public organization domain
+- เพิ่ม `server/job-sources.production.json` และ `npm --prefix server run jobs:sources:validate:production` สำหรับ live catalog seed ที่ strict validation ผ่าน
+- เพิ่ม `npm --prefix server run jobs:intel:preflight` สำหรับตรวจ production catalog แบบ strict และ dry-run ก่อน live DB ingest
+- เพิ่ม `npm --prefix server run jobs:sources:readiness` สำหรับสร้าง offline readiness report ของ production catalog พร้อม warnings/manual review queue
 
 ## Next Phase
 
 - รัน `npm --prefix server run audit:apply:strict` บนเครื่องหรือ runner ที่เข้าถึง PostgreSQL จริงได้
 - ~~เติม source-specific parser foundation สำหรับ official JSON feeds ที่ไม่ใช่ OCSC~~ ✅ done 2026-05-28
-- เพิ่ม parser เฉพาะเว็บ HTML/PDF ของกรม/กระทรวงที่ไม่มี API จริง
+- ~~เพิ่ม RSS/Atom parser foundation สำหรับ official feeds ของกรม/กระทรวง~~ ✅ done 2026-05-28
+- ~~เพิ่ม HTML/PDF parser foundation สำหรับกรม/กระทรวงที่ไม่มี API จริง~~ ✅ done 2026-05-29
+- เพิ่ม parser เฉพาะเว็บรายหน่วยงาน เมื่อมี source page จริงให้ verify selector/format
 - รัน `server/schema.sql` กับฐานข้อมูลจริง แล้วตั้ง `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` เพื่อทดสอบ admin ads API
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
@@ -100,6 +118,14 @@ npm --prefix server run audit:apply:seed
 npm --prefix server run audit:apply
 npm --prefix server run jobs:intel
 npm --prefix server run jobs:intel:dry
+npm --prefix server run jobs:sources:validate -- job-sources.example.json
+npm --prefix server run jobs:sources:validate:strict -- production-sources.json
+npm --prefix server run jobs:sources:validate:production
+npm --prefix server run jobs:sources:readiness
+npm --prefix server run jobs:intel:preflight
+node server/run-gov-job-agent.js --dry-run --sources server/job-sources.example.json
+JOB_SOURCES_FILE=server/job-sources.example.json npm --prefix server run jobs:intel:dry
+JOB_SOURCES_FILE=server/job-sources.production.json npm --prefix server run jobs:intel
 
 # Admin ads API env
 JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --prefix server run dev
@@ -108,6 +134,208 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-05-29 14:04 +07
+
+Government Job Source Catalog Readiness Report
+
+- Read automation memory, workflow skill, README/TODO, git state, current uncommitted source catalog validator, intelligence agent runner, package scripts, and regression tests before coding; continued `gov-jobs-aggregator` because production ingest still needed offline QA around source readiness.
+- AI meeting summary: Product wanted more source expansion, Critic rejected unverified live URLs and noted preflight depends on network, Engineer scoped an offline readiness report, and Architect approved catalog QA while deferring new live sources and DB smoke tests.
+- Added `--readiness` mode to `server/validate-job-sources.js` with endpoint host coverage, strict-domain checks, parser family reporting, warnings, and manual review queue for RSS/JSON/HTML sources.
+- Added `npm --prefix server run jobs:sources:readiness` for strict production catalog readiness checks without network or PostgreSQL.
+- Added regression coverage for readiness CLI parsing, production catalog warnings, and manual review flags for HTML/RSS/JSON parsers.
+- No commit created per user instruction.
+
+Checks Run:
+- `node --check server/validate-job-sources.js && node --check server/run-gov-job-agent.js` -> passed
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 24 tests passed
+- `npm --prefix server run jobs:sources:readiness` -> passed, status `ready_with_warnings`, strict true, 1 source
+- `npm test -- --run` -> 16 files, 117 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Production catalog is strict-safe but still narrow: only 1 OCSC source and 1 parser family.
+- Re-run live `npm --prefix server run jobs:intel:preflight` on a network-enabled runner before DB ingest.
+
+---
+
+Date: 2026-05-29 13:04 +07
+
+Government Job Production Ingest Preflight
+
+- Read automation memory, workflow skill, README/TODO, git state, current intelligence agent CLI, source catalog validator, package scripts, and regression tests before coding; continued `gov-jobs-aggregator` because production source ingest still had an offline hardening step.
+- AI meeting summary: Product wanted source expansion, Critic rejected unverified URLs and unsafe live DB runs, Engineer scoped a preflight mode, and Architect approved CLI hardening while deferring additional sources and live DB smoke tests.
+- Added `--preflight` support to `server/run-gov-job-agent.js`; it forces dry-run, strict catalog validation, and defaults to `job-sources.production.json`.
+- Added `--strict` parsing for the intelligence agent runner and exported parser helpers for regression coverage.
+- Added `npm --prefix server run jobs:intel:preflight`.
+- Added regression coverage for preflight/default production catalog options, custom dry-run sources, strict env parsing, and missing `--sources` values.
+- No commit created per user instruction.
+
+Checks Run:
+- `node --check server/run-gov-job-agent.js` -> passed
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 22 tests passed
+- `npm --prefix server run jobs:sources:validate:production` -> passed, strict true, 1 source
+- `npm test -- --run` -> 16 files, 115 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+- `npm --prefix server run jobs:intel:preflight` -> command reached runner but failed with `fetch failed` because this sandbox cannot fetch the live OCSC endpoint
+
+Blocked / Needs Human:
+- Re-run `npm --prefix server run jobs:intel:preflight` on a network-enabled runner before live DB ingest.
+- Live DB ingest still needs PostgreSQL credentials/network from the target runtime.
+
+---
+
+Date: 2026-05-29 12:05 +07
+
+Government Job Production Source Catalog Seed
+
+- Read automation memory, workflow skill, README/TODO, git state, source catalog validator, agent runner, package scripts, and regression tests before coding; continued `gov-jobs-aggregator` because production source catalog setup was the next README/TODO phase.
+- AI meeting summary: Product wanted a real production catalog, Critic blocked unverified ministry/province URLs, Engineer scoped a conservative OCSC-only seed plus validation, and Architect approved a strict-safe production seed while deferring additional sources.
+- Verified current OCSC/JOB OCSC web presence through official search results before using the existing official endpoint as the production seed.
+- Added `server/job-sources.production.json` with the official JOB OCSC API source.
+- Added `npm --prefix server run jobs:sources:validate:production`.
+- Fixed `server/validate-job-sources.js` argument parsing so `--strict job-sources.production.json` uses the positional file after flags instead of falling back to the example catalog.
+- Added regression coverage for the production catalog and strict positional CLI parsing.
+- No commit created per user instruction.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 21 tests passed
+- `npm --prefix server run jobs:sources:validate:production` -> passed, strict true, 1 source
+- `npm --prefix server run jobs:sources:validate:strict -- job-sources.example.json` -> failed as expected because sample catalog contains placeholder endpoints
+- `npm test -- --run` -> 16 files, 114 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Additional agency/province sources still need URL-by-URL verification and source-specific parser checks before adding to production.
+- Live DB ingest with `JOB_SOURCES_FILE=server/job-sources.production.json npm --prefix server run jobs:intel` still needs PostgreSQL credentials/network from the target runtime.
+
+---
+
+Date: 2026-05-29 11:05 +07
+
+Government Job Source Catalog Strict Production Validation
+
+- Read automation memory, workflow skill, README/TODO, git state, existing source catalog validation, validator CLI, runner, package scripts, and regression tests before coding; continued `gov-jobs-aggregator` because the catalog slice was still uncommitted and had one more safe offline hardening step.
+- AI meeting summary: Product wanted real official source expansion, Critic blocked unverified live URLs and placeholder leakage, Engineer scoped strict production validation, and Architect approved strict mode while deferring live source entries.
+- Added strict catalog validation to reject placeholder/example endpoints and non-official Thai endpoints before production source catalogs are accepted.
+- Updated the validator CLI with `--strict`, `JOB_SOURCES_STRICT=1`, and a `strict` field in the JSON summary.
+- Updated live agent catalog loading so custom source files run in strict mode for non-dry runs by default, while dry runs can still validate sample catalogs.
+- Added regression tests for strict placeholder rejection, third-party rejection, official `.go.th`/`.or.th` acceptance, strict CLI parsing, and strict summary output.
+- No commit created per user instruction.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 20 tests passed
+- `npm --prefix server run jobs:sources:validate -- job-sources.example.json` -> passed, strict false, 3 sources
+- `npm --prefix server run jobs:sources:validate:strict -- job-sources.example.json` -> failed as expected because sample catalog contains placeholder endpoints
+- `npm test -- --run` -> 16 files, 113 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Production source catalog still needs verified official agency URLs before strict validation can pass on a real catalog.
+- Push existing local commits and uncommitted parser/catalog slices after DNS/network access to GitHub is available.
+
+---
+
+Date: 2026-05-29 10:02 +07
+
+Government Job Source Catalog Validation Hardening
+
+- Read automation memory, workflow skill, README/TODO, git state, current uncommitted source catalog code, and validator CLI before coding; continued `gov-jobs-aggregator` because the README-driven source catalog slice was still uncommitted and had a safe offline hardening step.
+- AI meeting summary: Product wanted real official source expansion, Critic rejected unverified live URLs and pointed out empty/duplicate catalogs could make daily runs misleading, Engineer scoped catalog-level validation, and Architect approved hardening validation while deferring live sources.
+- Added `validateSourceCatalog()` to reject empty catalogs, duplicate normalized source names, and duplicate effective endpoints before the intelligence agent or validation CLI accepts a catalog.
+- Added regression tests for empty catalog rejection, duplicate source name rejection, and duplicate endpoint rejection.
+- Documented the `jobs:sources:validate` command in README.
+- No commit created per user instruction.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 19 tests passed
+
+Blocked / Needs Human:
+- Live production source catalog still needs network access and selected official agency URLs before adding verified sources.
+- Push existing local commits and uncommitted parser/catalog slices after DNS/network access to GitHub is available.
+
+---
+
+Date: 2026-05-29 09:21 +07
+
+Government Job Intelligence Source Catalog
+
+- Read automation memory, workflow skill, README/TODO, git state, and current intelligence agent code; continued `gov-jobs-aggregator` because the existing uncommitted parser work still had a clear offline next phase.
+- AI meeting summary: Product wanted real official source expansion, Critic rejected unverified live source entries, Engineer scoped config-driven source onboarding, and Architect approved a JSON catalog loader while deferring live source verification.
+- Added `loadSourcesFromFile()` with validation for required `name`/`baseUrl` and supported parser names.
+- Updated `server/run-gov-job-agent.js` to accept `--sources <file>` or `JOB_SOURCES_FILE` so daily/manual runs can use a JSON catalog without code changes.
+- Added `server/job-sources.example.json` showing OCSC, RSS, and HTML source shapes.
+- Added regression tests for catalog loading and unsupported parser rejection.
+- No commit created per user instruction.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 15 tests passed
+- `npm test -- --run` -> 108 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Live source catalog entries still need network access and selected official agency URLs before adding production sources.
+- Push existing local commits and uncommitted parser/catalog slices after DNS/network access to GitHub is available.
+
+---
+
+Date: 2026-05-29 00:04 +07
+
+Government Job Intelligence HTML/PDF Parser Foundation
+
+- Read automation memory, workflow skill, README/TODO, git state, and current intelligence parser code; continued `gov-jobs-aggregator` because existing uncommitted README-driven work still had an actionable parser next phase.
+- AI meeting summary: Product wanted broader coverage for agencies without APIs, Critic rejected unverified site-specific scraping, Engineer scoped conservative HTML link extraction, and Architect approved a parser foundation while deferring live source selectors.
+- Added `html_job_list` to the parser registry with conservative job announcement link detection, relative URL resolving against the official endpoint, normalized job mapping, `html_page` source rank, stable source record IDs, and PDF attachment detection.
+- Added regression tests for HTML link parsing, HTML job mapping, dry-run ingest through the parser registry, and relative URL resolving.
+- No commit created per user instruction.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 13 tests passed
+- `npm test -- --run` -> 106 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Live HTML/RSS/API source verification still needs network access and selected official agency pages.
+- Push existing local commits and uncommitted parser slices after DNS/network access to GitHub is available.
+
+---
+
+Date: 2026-05-28 23:04 +07
+
+Government Job Intelligence RSS/Atom Parser
+
+- Read automation memory, workflow skill, README/TODO, git state, and current intelligence parser code; continued `gov-jobs-aggregator` because the TODO still had an official API/RSS/JSON source gap that could be advanced locally.
+- AI meeting summary: Product wanted broader official source coverage, Critic rejected brittle HTML scraping without selected live source pages, Engineer scoped dependency-free RSS/Atom parsing, and Architect approved RSS/Atom parser foundation while deferring live source verification.
+- Added `rss_jobs` to the parser registry with XML/RSS/Atom text handling, `rss_feed` priority, CDATA/entity decoding, Atom link/category support, normalized job mapping, stable source record IDs, and PDF attachment detection from feed links.
+- Added regression tests for RSS item parsing, Atom entry parsing, RSS job normalization, and dry-run ingest through the parser registry.
+- No commit created per user instruction.
+
+Checks Run:
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 9 tests passed
+- `npm test -- --run` -> 102 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Push existing local commits and this uncommitted parser slice after DNS/network access to GitHub is available.
+- Live RSS/API source verification still needs network access and selected official agency feed URLs.
+- Live PostgreSQL/admin smoke test still needs real DB/admin credentials.
+- Manual responsive browser QA remains blocked by `listen EPERM` on `127.0.0.1:5173` in this sandbox.
+
+---
 
 Date: 2026-05-28 09:06 +07
 

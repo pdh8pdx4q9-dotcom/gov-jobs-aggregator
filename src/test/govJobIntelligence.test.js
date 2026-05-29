@@ -8,10 +8,27 @@ const {
   generateJobHash,
   getReliability,
   ingestSource,
+  loadSourcesFromFile,
+  mapHtmlJob,
   mapOcscJob,
+  mapRssJob,
   mapStandardJsonJob,
+  parseHtmlJobItems,
+  parseRssItems,
+  resolveUrl,
   titleSimilarity,
+  validateSource,
+  validateSourceCatalog,
 } = require('../../server/govJobIntelligence')
+const {
+  buildSourceReadinessReport,
+  parseReadinessMode,
+  parseSourcesFile,
+  parseStrictMode,
+  summarizeSources,
+} = require('../../server/validate-job-sources')
+const { parseAgentOptions } = require('../../server/run-gov-job-agent')
+const productionSourceCatalog = require('../../server/job-sources.production.json')
 
 const source = {
   name: 'JOB OCSC',
@@ -140,6 +157,469 @@ describe('government job intelligence helpers', () => {
       organization: 'สำนักงานจังหวัดสุโขทัย',
       province: 'สุโขทัย',
     })
+  })
+
+  it('loads and validates configured source catalogs from JSON', async () => {
+    const fsApi = {
+      readFile: vi.fn(async () => JSON.stringify({
+        sources: [
+          {
+            name: '  Department Jobs RSS  ',
+            baseUrl: ' https://department.go.th ',
+            officialApi: 'https://department.go.th/rss/jobs.xml',
+            parser: 'rss_jobs',
+            organization: 'กรมทางหลวง',
+          },
+          {
+            name: 'Provincial Jobs',
+            baseUrl: 'https://province.go.th',
+            officialApi: 'https://province.go.th/jobs',
+            parser: 'html_job_list',
+          },
+        ],
+      })),
+    }
+
+    const sources = await loadSourcesFromFile('/tmp/job-sources.json', { fsApi })
+
+    expect(fsApi.readFile).toHaveBeenCalledWith('/tmp/job-sources.json', 'utf8')
+    expect(sources).toMatchObject([
+      {
+        name: 'Department Jobs RSS',
+        baseUrl: 'https://department.go.th',
+        parser: 'rss_jobs',
+      },
+      {
+        name: 'Provincial Jobs',
+        parser: 'html_job_list',
+      },
+    ])
+  })
+
+  it('rejects source catalogs with unsupported parser names', async () => {
+    const fsApi = {
+      readFile: vi.fn(async () => JSON.stringify([
+        {
+          name: 'Broken Source',
+          baseUrl: 'https://broken.go.th',
+          parser: 'custom_scraper',
+        },
+      ])),
+    }
+
+    await expect(loadSourcesFromFile('/tmp/broken.json', { fsApi }))
+      .rejects
+      .toThrow('unsupported parser "custom_scraper"')
+  })
+
+  it('rejects source catalogs with non-http URLs', () => {
+    expect(() => validateSource({
+      name: 'Local File Jobs',
+      baseUrl: 'file:///tmp/jobs',
+      parser: 'html_job_list',
+    })).toThrow('baseUrl must be an http(s) URL')
+
+    expect(() => validateSource({
+      name: 'Broken Endpoint',
+      baseUrl: 'https://agency.go.th',
+      officialApi: 'ftp://agency.go.th/jobs.xml',
+      parser: 'rss_jobs',
+    })).toThrow('officialApi must be an http(s) URL')
+  })
+
+  it('rejects empty or duplicate source catalogs before daily runs', () => {
+    expect(() => validateSourceCatalog([])).toThrow('at least one source')
+
+    expect(() => validateSourceCatalog([
+      {
+        name: 'Department RSS',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+      {
+        name: ' department rss ',
+        baseUrl: 'https://department-two.go.th',
+        officialApi: 'https://department-two.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+    ])).toThrow('duplicate source name "department rss"')
+
+    expect(() => validateSourceCatalog([
+      {
+        name: 'Department RSS',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+      {
+        name: 'Department Jobs',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+    ])).toThrow('duplicate source endpoint "https://department.go.th/rss/jobs.xml"')
+  })
+
+  it('rejects placeholder and third-party endpoints in strict source catalog mode', async () => {
+    expect(() => validateSourceCatalog([
+      {
+        name: 'Example Ministry RSS',
+        baseUrl: 'https://example.go.th',
+        officialApi: 'https://example.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+    ], { strict: true })).toThrow('placeholder endpoint "https://example.go.th/rss/jobs.xml"')
+
+    await expect(loadSourcesFromFile('/tmp/third-party.json', {
+      strict: true,
+      fsApi: {
+        readFile: vi.fn(async () => JSON.stringify([
+          {
+            name: 'Third Party Jobs',
+            baseUrl: 'https://jobs-board.com',
+            officialApi: 'https://jobs-board.com/feed.xml',
+            parser: 'rss_jobs',
+          },
+        ])),
+      },
+    })).rejects.toThrow('endpoint must be an official .go.th or .or.th URL')
+
+    expect(validateSourceCatalog([
+      {
+        name: 'Official Department RSS',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+      {
+        name: 'Official Public Organization Jobs',
+        baseUrl: 'https://agency.or.th',
+        officialApi: 'https://agency.or.th/jobs.xml',
+        parser: 'rss_jobs',
+      },
+    ], { strict: true })).toHaveLength(2)
+  })
+
+  it('summarizes source catalogs for the validation CLI', () => {
+    const summary = summarizeSources([
+      validateSource({
+        name: 'JOB OCSC',
+        baseUrl: 'https://job.ocsc.go.th',
+        officialApi: 'https://jobapp.ocsc.go.th/jobapi/portal/jobs',
+        parser: 'ocsc_api',
+      }),
+      validateSource({
+        name: 'Department RSS',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      }),
+    ], { strict: true })
+
+    expect(summary.status).toBe('valid')
+    expect(summary.strict).toBe(true)
+    expect(summary.sourceCount).toBe(2)
+    expect(summary.parserCounts).toEqual({
+      ocsc_api: 1,
+      rss_jobs: 1,
+    })
+    expect(summary.sources[0]).toMatchObject({
+      name: 'JOB OCSC',
+      officialApi: 'https://jobapp.ocsc.go.th/jobapi/portal/jobs',
+    })
+  })
+
+  it('keeps the production source catalog strict-safe', () => {
+    const sources = validateSourceCatalog(productionSourceCatalog.sources, { strict: true })
+
+    expect(sources).toHaveLength(1)
+    expect(sources[0]).toMatchObject({
+      name: 'JOB OCSC',
+      baseUrl: 'https://job.ocsc.go.th',
+      officialApi: 'https://jobapp.ocsc.go.th/jobapi/portal/jobs',
+      parser: 'ocsc_api',
+    })
+  })
+
+  it('parses source validation CLI file arguments', () => {
+    expect(parseSourcesFile(['node', 'validate-job-sources.js', 'catalog.json'], {})).toBe('catalog.json')
+    expect(parseSourcesFile(['node', 'validate-job-sources.js', '--sources', 'custom.json'], {})).toBe('custom.json')
+    expect(parseSourcesFile(['node', 'validate-job-sources.js', '--strict', 'production.json'], {})).toBe('production.json')
+    expect(parseSourcesFile(['node', 'validate-job-sources.js', '--strict', '--readiness', 'production.json'], {})).toBe('production.json')
+    expect(parseSourcesFile(['node', 'validate-job-sources.js'], { JOB_SOURCES_FILE: 'env.json' })).toBe('env.json')
+    expect(parseStrictMode(['node', 'validate-job-sources.js', '--strict'], {})).toBe(true)
+    expect(parseStrictMode(['node', 'validate-job-sources.js'], { JOB_SOURCES_STRICT: '1' })).toBe(true)
+    expect(parseReadinessMode(['node', 'validate-job-sources.js', '--readiness'], {})).toBe(true)
+    expect(parseReadinessMode(['node', 'validate-job-sources.js'], { JOB_SOURCES_READINESS: '1' })).toBe(true)
+  })
+
+  it('builds offline readiness reports for production source catalogs', () => {
+    const sources = validateSourceCatalog(productionSourceCatalog.sources, { strict: true })
+    const report = buildSourceReadinessReport(sources, { strict: true })
+
+    expect(report.status).toBe('ready_with_warnings')
+    expect(report.endpointHosts).toEqual(['jobapp.ocsc.go.th'])
+    expect(report.checks).toMatchObject({
+      strictValidation: true,
+      officialEndpointDomains: true,
+      parserFamilies: ['ocsc_api'],
+      requiresManualReview: false,
+    })
+    expect(report.warnings.map((warning) => warning.code)).toEqual([
+      'limited_source_coverage',
+      'single_parser_family',
+    ])
+  })
+
+  it('flags source types that require live manual verification', () => {
+    const sources = validateSourceCatalog([
+      {
+        name: 'Province Jobs',
+        baseUrl: 'https://province.go.th',
+        officialApi: 'https://province.go.th/jobs',
+        parser: 'html_job_list',
+      },
+      {
+        name: 'Department RSS',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+      },
+      {
+        name: 'Agency JSON',
+        baseUrl: 'https://agency.or.th',
+        officialApi: 'https://agency.or.th/api/jobs',
+        parser: 'standard_json_jobs',
+      },
+    ], { strict: true })
+    const report = buildSourceReadinessReport(sources, { strict: true })
+
+    expect(report.status).toBe('ready_with_warnings')
+    expect(report.warnings).toEqual([])
+    expect(report.checks.requiresManualReview).toBe(true)
+    expect(report.manualReview.map((item) => item.code)).toEqual([
+      'html_selector_verification',
+      'feed_item_verification',
+      'json_schema_verification',
+    ])
+  })
+
+  it('parses intelligence agent preflight options safely', () => {
+    expect(parseAgentOptions(['node', 'run-gov-job-agent.js', '--preflight'], {})).toMatchObject({
+      dryRun: true,
+      preflight: true,
+      strict: true,
+      sourcesFile: 'job-sources.production.json',
+    })
+    expect(parseAgentOptions(['node', 'run-gov-job-agent.js', '--dry-run', '--sources', 'custom.json'], {})).toMatchObject({
+      dryRun: true,
+      preflight: false,
+      strict: false,
+      sourcesFile: 'custom.json',
+    })
+    expect(parseAgentOptions(['node', 'run-gov-job-agent.js', '--dry-run'], { JOB_SOURCES_STRICT: '1' })).toMatchObject({
+      dryRun: true,
+      strict: true,
+    })
+    expect(parseAgentOptions(['node', 'run-gov-job-agent.js', '--sources'], {})).toMatchObject({
+      missingSourcesFlagValue: true,
+    })
+    expect(parseAgentOptions(['node', 'run-gov-job-agent.js', '--sources', '--strict'], {})).toMatchObject({
+      missingSourcesFlagValue: true,
+    })
+  })
+
+  it('parses RSS and Atom feed items for official job sources', () => {
+    const rssItems = parseRssItems(`<?xml version="1.0" encoding="UTF-8"?>
+      <rss><channel>
+        <item>
+          <title><![CDATA[กรมทางหลวง รับสมัครวิศวกรโยธา]]></title>
+          <link>https://department.go.th/jobs/road-engineer.pdf</link>
+          <guid>road-001</guid>
+          <description><![CDATA[รับสมัครงานราชการ &amp; แนบประกาศ PDF]]></description>
+          <pubDate>2026-05-28T10:00:00+07:00</pubDate>
+          <category>engineering</category>
+        </item>
+      </channel></rss>`)
+    const atomItems = parseRssItems(`
+      <feed>
+        <entry>
+          <title>สำนักงานจังหวัดสุโขทัย รับสมัครเจ้าพนักงานธุรการ</title>
+          <link href="https://sukhothai.go.th/jobs/admin"/>
+          <id>tag:sukhothai.go.th,2026:admin</id>
+          <summary>เปิดรับสมัคร 2 อัตรา</summary>
+          <updated>2026-05-27</updated>
+          <category term="administration"/>
+        </entry>
+      </feed>`)
+
+    expect(rssItems[0]).toMatchObject({
+      title: 'กรมทางหลวง รับสมัครวิศวกรโยธา',
+      link: 'https://department.go.th/jobs/road-engineer.pdf',
+      description: 'รับสมัครงานราชการ & แนบประกาศ PDF',
+      category: 'engineering',
+    })
+    expect(atomItems[0]).toMatchObject({
+      title: 'สำนักงานจังหวัดสุโขทัย รับสมัครเจ้าพนักงานธุรการ',
+      link: 'https://sukhothai.go.th/jobs/admin',
+      category: 'administration',
+    })
+  })
+
+  it('maps RSS feed entries to normalized job records', () => {
+    const feedSource = {
+      name: 'Department Jobs RSS',
+      baseUrl: 'https://department.go.th',
+      officialApi: 'https://department.go.th/rss/jobs.xml',
+      parser: 'rss_jobs',
+      organization: 'กรมทางหลวง',
+      ministry: 'กระทรวงคมนาคม',
+    }
+    const job = mapRssJob({
+      title: 'กรมทางหลวง รับสมัครวิศวกรโยธา',
+      link: 'https://department.go.th/jobs/road-engineer.pdf',
+      guid: 'road-001',
+      description: 'รับสมัครงานราชการ แนบประกาศ PDF',
+      publishedAt: '2026-05-28T10:00:00+07:00',
+      category: 'engineering',
+    }, feedSource)
+
+    expect(job.department).toBe('กรมทางหลวง')
+    expect(job.ministry).toBe('กระทรวงคมนาคม')
+    expect(job.posted).toBe('2026-05-28')
+    expect(job.pdfAttachments).toEqual(['https://department.go.th/jobs/road-engineer.pdf'])
+    expect(job.sourceRank).toBe(SOURCE_PRIORITY.rss_feed)
+    expect(job.sourceRecordId).toHaveLength(16)
+  })
+
+  it('ingests RSS sources through the parser registry in dry-run mode', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (String(url).endsWith('/robots.txt')) {
+        return new Response('', { status: 404 })
+      }
+      if (String(url).endsWith('/sitemap.xml')) {
+        return new Response('', { status: 404 })
+      }
+      if (String(url).endsWith('/rss/jobs.xml')) {
+        return new Response(`
+          <rss><channel>
+            <item>
+              <title>กรมทางหลวง รับสมัครวิศวกรโยธา</title>
+              <link>https://department.go.th/jobs/road-engineer.pdf</link>
+              <guid>road-001</guid>
+              <description>รับสมัครงานราชการ</description>
+              <pubDate>2026-05-28</pubDate>
+            </item>
+          </channel></rss>
+        `, { status: 200, headers: { 'content-type': 'application/rss+xml' } })
+      }
+      return new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } })
+    }))
+
+    const summary = await ingestSource({
+      dryRun: true,
+      source: {
+        name: 'Department Jobs RSS',
+        baseUrl: 'https://department.go.th',
+        officialApi: 'https://department.go.th/rss/jobs.xml',
+        parser: 'rss_jobs',
+        organization: 'กรมทางหลวง',
+      },
+    })
+
+    expect(summary.priorityType).toBe('rss_feed')
+    expect(summary.discovered).toBe(1)
+    expect(summary.sampleJobs[0]).toMatchObject({
+      title: 'กรมทางหลวง รับสมัครวิศวกรโยธา',
+      organization: 'กรมทางหลวง',
+      pdfAttachments: ['https://department.go.th/jobs/road-engineer.pdf'],
+    })
+  })
+
+  it('parses conservative HTML job announcement links', () => {
+    const items = parseHtmlJobItems(`
+      <main>
+        <a href="/news/general">ข่าวทั่วไป</a>
+        <a href="/uploads/recruit-admin.pdf">ประกาศรับสมัครเจ้าพนักงานธุรการ</a>
+        <a href="https://department.go.th/jobs/engineer">สมัครงาน วิศวกรโยธา</a>
+        <a href="/uploads/recruit-admin.pdf">ประกาศรับสมัครเจ้าพนักงานธุรการ</a>
+      </main>
+    `)
+
+    expect(items).toHaveLength(2)
+    expect(items[0]).toMatchObject({
+      title: 'ประกาศรับสมัครเจ้าพนักงานธุรการ',
+      link: '/uploads/recruit-admin.pdf',
+    })
+    expect(items[1].title).toBe('สมัครงาน วิศวกรโยธา')
+  })
+
+  it('maps HTML announcement rows to normalized job records', () => {
+    const htmlSource = {
+      name: 'Provincial Jobs',
+      baseUrl: 'https://province.go.th',
+      officialApi: 'https://province.go.th/jobs',
+      parser: 'html_job_list',
+      organization: 'สำนักงานจังหวัดสุโขทัย',
+      ministry: 'กระทรวงมหาดไทย',
+    }
+    const job = mapHtmlJob({
+      title: 'ประกาศรับสมัครเจ้าพนักงานธุรการ',
+      link: '/uploads/recruit-admin.pdf',
+      description: 'ประกาศรับสมัครงานราชการ พร้อมเอกสารแนบ',
+    }, htmlSource)
+
+    expect(job.title).toBe('ประกาศรับสมัครเจ้าพนักงานธุรการ')
+    expect(job.department).toBe('สำนักงานจังหวัดสุโขทัย')
+    expect(job.officialUrl).toBe('https://province.go.th/uploads/recruit-admin.pdf')
+    expect(job.pdfAttachments).toEqual(['https://province.go.th/uploads/recruit-admin.pdf'])
+    expect(job.sourceRank).toBe(SOURCE_PRIORITY.html_page)
+    expect(job.sourceRecordId).toHaveLength(16)
+  })
+
+  it('ingests HTML job lists through the parser registry in dry-run mode', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (String(url).endsWith('/robots.txt')) {
+        return new Response('', { status: 404 })
+      }
+      if (String(url).endsWith('/sitemap.xml')) {
+        return new Response('', { status: 404 })
+      }
+      if (String(url).endsWith('/jobs')) {
+        return new Response(`
+          <html><body>
+            <a href="/files/admin-job.pdf">ประกาศรับสมัครเจ้าพนักงานธุรการ</a>
+          </body></html>
+        `, { status: 200, headers: { 'content-type': 'text/html' } })
+      }
+      return new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } })
+    }))
+
+    const summary = await ingestSource({
+      dryRun: true,
+      source: {
+        name: 'Provincial Jobs',
+        baseUrl: 'https://province.go.th',
+        officialApi: 'https://province.go.th/jobs',
+        parser: 'html_job_list',
+        organization: 'สำนักงานจังหวัดสุโขทัย',
+      },
+    })
+
+    expect(summary.priorityType).toBe('html_page')
+    expect(summary.discovered).toBe(1)
+    expect(summary.sampleJobs[0]).toMatchObject({
+      title: 'ประกาศรับสมัครเจ้าพนักงานธุรการ',
+      organization: 'สำนักงานจังหวัดสุโขทัย',
+      officialUrl: 'https://province.go.th/files/admin-job.pdf',
+      pdfAttachments: ['https://province.go.th/files/admin-job.pdf'],
+    })
+  })
+
+  it('resolves relative source URLs against an official endpoint', () => {
+    expect(resolveUrl('/files/job.pdf', 'https://province.go.th/news/jobs')).toBe('https://province.go.th/files/job.pdf')
+    expect(resolveUrl('jobs/detail', 'https://province.go.th/news/jobs')).toBe('https://province.go.th/news/jobs/detail')
   })
 
   it('creates deterministic parser failure artifacts with sanitized file names', async () => {

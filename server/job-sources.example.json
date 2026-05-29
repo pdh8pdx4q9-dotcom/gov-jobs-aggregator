@@ -1,0 +1,27 @@
+{
+  "sources": [
+    {
+      "name": "JOB OCSC",
+      "baseUrl": "https://job.ocsc.go.th",
+      "officialApi": "https://jobapp.ocsc.go.th/jobapi/portal/jobs",
+      "organization": "สำนักงาน ก.พ.",
+      "parser": "ocsc_api"
+    },
+    {
+      "name": "Example Ministry RSS",
+      "baseUrl": "https://example.go.th",
+      "officialApi": "https://example.go.th/rss/jobs.xml",
+      "organization": "หน่วยงานตัวอย่าง",
+      "ministry": "กระทรวงตัวอย่าง",
+      "parser": "rss_jobs"
+    },
+    {
+      "name": "Example Provincial HTML Jobs",
+      "baseUrl": "https://province.example.go.th",
+      "officialApi": "https://province.example.go.th/jobs",
+      "organization": "สำนักงานจังหวัดตัวอย่าง",
+      "ministry": "กระทรวงมหาดไทย",
+      "parser": "html_job_list"
+    }
+  ]
+}

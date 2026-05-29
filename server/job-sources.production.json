@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "name": "JOB OCSC",
+      "baseUrl": "https://job.ocsc.go.th",
+      "officialApi": "https://jobapp.ocsc.go.th/jobapi/portal/jobs",
+      "organization": "สำนักงาน ก.พ.",
+      "ministry": "สำนักงานคณะกรรมการข้าราชการพลเรือน",
+      "parser": "ocsc_api"
+    }
+  ]
+}

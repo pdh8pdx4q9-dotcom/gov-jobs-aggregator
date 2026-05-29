@@ -13,7 +13,12 @@
     "audit:apply:json": "node audit-apply-urls.js --json",
     "audit:apply:seed:json": "node audit-apply-urls.js --seed --json",
     "jobs:intel": "node run-gov-job-agent.js",
-    "jobs:intel:dry": "node run-gov-job-agent.js --dry-run"
+    "jobs:intel:dry": "node run-gov-job-agent.js --dry-run",
+    "jobs:intel:preflight": "node run-gov-job-agent.js --preflight",
+    "jobs:sources:validate": "node validate-job-sources.js",
+    "jobs:sources:validate:strict": "node validate-job-sources.js --strict",
+    "jobs:sources:validate:production": "node validate-job-sources.js --strict job-sources.production.json",
+    "jobs:sources:readiness": "node validate-job-sources.js --strict --readiness job-sources.production.json"
   },
   "dependencies": {
     "cors": "^2.8.5",

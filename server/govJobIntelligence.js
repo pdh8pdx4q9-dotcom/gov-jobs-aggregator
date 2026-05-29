@@ -22,6 +22,78 @@ const DEFAULT_SOURCES = [
   },
 ]
 
+function validateSource(source, index = 0) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new Error(`Invalid source at index ${index}: expected object`)
+  }
+  for (const key of ['name', 'baseUrl']) {
+    if (!normalizeWhitespace(source[key])) {
+      throw new Error(`Invalid source at index ${index}: missing ${key}`)
+    }
+  }
+  const parserName = source.parser || 'ocsc_api'
+  if (!SOURCE_PARSERS[parserName]) {
+    throw new Error(`Invalid source at index ${index}: unsupported parser "${parserName}"`)
+  }
+  const baseUrl = normalizeWhitespace(source.baseUrl)
+  const officialApi = normalizeWhitespace(source.officialApi || '')
+  if (!isHttpUrl(baseUrl)) {
+    throw new Error(`Invalid source at index ${index}: baseUrl must be an http(s) URL`)
+  }
+  if (officialApi && !isHttpUrl(officialApi)) {
+    throw new Error(`Invalid source at index ${index}: officialApi must be an http(s) URL`)
+  }
+  return {
+    ...source,
+    name: normalizeWhitespace(source.name),
+    baseUrl,
+    officialApi,
+    parser: parserName,
+  }
+}
+
+function validateSourceCatalog(sources, { strict = false } = {}) {
+  if (!Array.isArray(sources)) {
+    throw new Error('Source catalog must be an array or an object with a sources array')
+  }
+  if (!sources.length) {
+    throw new Error('Source catalog must include at least one source')
+  }
+
+  const names = new Set()
+  const endpoints = new Set()
+  return sources.map((source, index) => {
+    const validated = validateSource(source, index)
+    const nameKey = validated.name.toLowerCase()
+    const endpointKey = (validated.officialApi || validated.baseUrl).toLowerCase()
+    if (names.has(nameKey)) {
+      throw new Error(`Invalid source at index ${index}: duplicate source name "${validated.name}"`)
+    }
+    if (endpoints.has(endpointKey)) {
+      throw new Error(`Invalid source at index ${index}: duplicate source endpoint "${validated.officialApi || validated.baseUrl}"`)
+    }
+    if (strict) {
+      const productionUrl = validated.officialApi || validated.baseUrl
+      if (isPlaceholderUrl(productionUrl)) {
+        throw new Error(`Invalid source at index ${index}: placeholder endpoint "${productionUrl}" is not allowed in strict mode`)
+      }
+      if (!isOfficialThaiSourceUrl(productionUrl)) {
+        throw new Error(`Invalid source at index ${index}: endpoint must be an official .go.th or .or.th URL in strict mode`)
+      }
+    }
+    names.add(nameKey)
+    endpoints.add(endpointKey)
+    return validated
+  })
+}
+
+async function loadSourcesFromFile(filePath, { fsApi = fs, strict = false } = {}) {
+  const raw = await fsApi.readFile(filePath, 'utf8')
+  const parsed = JSON.parse(raw)
+  const sources = Array.isArray(parsed) ? parsed : parsed.sources
+  return validateSourceCatalog(sources, { strict })
+}
+
 const THAI_PROVINCES = [
   'กรุงเทพมหานคร',
   'กระบี่',
@@ -108,6 +180,37 @@ function sha256(value) {
 
 function normalizeWhitespace(value = '') {
   return String(value).replace(/\s+/g, ' ').trim()
+}
+
+function isHttpUrl(value = '') {
+  try {
+    const url = new URL(normalizeWhitespace(value))
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function isPlaceholderUrl(value = '') {
+  try {
+    const hostname = new URL(normalizeWhitespace(value)).hostname.toLowerCase()
+    return hostname === 'example.com'
+      || hostname === 'example.org'
+      || hostname === 'example.net'
+      || hostname.includes('example.')
+      || hostname.endsWith('.example.go.th')
+  } catch {
+    return false
+  }
+}
+
+function isOfficialThaiSourceUrl(value = '') {
+  try {
+    const hostname = new URL(normalizeWhitespace(value)).hostname.toLowerCase()
+    return hostname.endsWith('.go.th') || hostname.endsWith('.or.th')
+  } catch {
+    return false
+  }
 }
 
 function sanitizeArtifactPart(value = '') {
@@ -223,6 +326,18 @@ function normalizeUrl(value) {
   return null
 }
 
+function resolveUrl(value, baseUrl) {
+  const text = normalizeWhitespace(decodeXmlEntities(value))
+  if (!text || text === '-') return null
+  const normalized = normalizeUrl(text)
+  if (normalized) return normalized
+  try {
+    return new URL(text, baseUrl).toString()
+  } catch {
+    return null
+  }
+}
+
 function compactText(parts) {
   return parts.map(normalizeWhitespace).filter(Boolean).join('\n\n')
 }
@@ -306,6 +421,197 @@ function normalizeTags(value) {
   return normalizeWhitespace(value).split(/[,|]/).map(normalizeWhitespace).filter(Boolean)
 }
 
+function decodeXmlEntities(value = '') {
+  const namedEntities = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+  }
+  return String(value)
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&([a-z]+);/gi, (match, name) => namedEntities[name] || match)
+}
+
+function stripHtml(value = '') {
+  return normalizeWhitespace(decodeXmlEntities(value).replace(/<[^>]+>/g, ' '))
+}
+
+function getXmlTagValue(xml = '', tagName) {
+  const match = String(xml).match(new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'i'))
+  return match ? stripHtml(match[1]) : ''
+}
+
+function getXmlAttributeValue(xml = '', tagName, attributeName) {
+  const match = String(xml).match(new RegExp(`<${tagName}\\b([^>]*)>`, 'i'))
+  if (!match) return ''
+  const attributeMatch = match[1].match(new RegExp(`${attributeName}=["']([^"']+)["']`, 'i'))
+  return attributeMatch ? decodeXmlEntities(attributeMatch[1]) : ''
+}
+
+function getHtmlAttributeValue(attributes = '', attributeName) {
+  const match = String(attributes).match(new RegExp(`${attributeName}\\s*=\\s*["']([^"']+)["']`, 'i'))
+  return match ? decodeXmlEntities(match[1]) : ''
+}
+
+function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
+  const text = normalizeWhitespace(`${title} ${href}`).toLowerCase()
+  if (!text) return false
+  return [
+    'รับสมัคร',
+    'สมัครงาน',
+    'งานราชการ',
+    'ประกาศรับ',
+    'recruit',
+    'job',
+    'career',
+    '.pdf',
+  ].some((keyword) => text.includes(keyword))
+}
+
+function parseHtmlJobItems(html = '') {
+  const text = String(html)
+  const links = [...text.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+  const seen = new Set()
+
+  return links.map((match) => {
+    const href = getHtmlAttributeValue(match[1], 'href')
+    const title = stripHtml(match[2]) || href
+    const item = {
+      title,
+      link: href,
+      description: title,
+      category: '',
+    }
+    return item
+  }).filter((item) => {
+    const key = `${item.title}|${item.link}`
+    if (!item.link || seen.has(key) || !isLikelyJobAnnouncement({ title: item.title, href: item.link })) return false
+    seen.add(key)
+    return true
+  })
+}
+
+function parseRssItems(xml = '') {
+  const text = String(xml)
+  const rssItems = [...text.matchAll(/<item\b[\s\S]*?<\/item>/gi)].map((match) => match[0])
+  if (rssItems.length) return rssItems.map((item) => ({
+    title: getXmlTagValue(item, 'title'),
+    link: getXmlTagValue(item, 'link'),
+    guid: getXmlTagValue(item, 'guid'),
+    description: getXmlTagValue(item, 'description'),
+    publishedAt: getXmlTagValue(item, 'pubDate'),
+    category: getXmlTagValue(item, 'category'),
+  }))
+
+  return [...text.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)].map((match) => {
+    const entry = match[0]
+    return {
+      title: getXmlTagValue(entry, 'title'),
+      link: getXmlAttributeValue(entry, 'link', 'href') || getXmlTagValue(entry, 'link'),
+      guid: getXmlTagValue(entry, 'id'),
+      description: getXmlTagValue(entry, 'summary') || getXmlTagValue(entry, 'content'),
+      publishedAt: getXmlTagValue(entry, 'updated') || getXmlTagValue(entry, 'published'),
+      category: getXmlAttributeValue(entry, 'category', 'term') || getXmlTagValue(entry, 'category'),
+    }
+  })
+}
+
+function mapRssJob(row, source) {
+  const organization = normalizeWhitespace(source.organization || source.name)
+  const title = normalizeWhitespace(row.title || `${organization} ประกาศรับสมัครงาน`)
+  const description = stripHtml(row.description || '')
+  const officialUrl = resolveUrl(row.link, source.baseUrl) || source.baseUrl
+  const posted = normalizeDate(row.publishedAt)
+  const reliability = getReliability(source.officialApi || source.baseUrl)
+  const recordSeed = row.guid || row.link || `${title}|${posted || ''}`
+  const job = {
+    title,
+    organization,
+    department: organization,
+    ministry: normalizeWhitespace(source.ministry || organization),
+    category: normalizeWhitespace(row.category || 'central'),
+    region: 'national',
+    location: 'ไม่ระบุ',
+    province: 'ไม่ระบุ',
+    salary: null,
+    positions: 1,
+    deadline: null,
+    publishDate: posted,
+    posted,
+    qualification: '',
+    requirements: description,
+    contactInformation: '',
+    education: null,
+    type: 'ไม่ระบุ',
+    employmentType: 'ไม่ระบุ',
+    source: source.name,
+    url: officialUrl,
+    officialUrl,
+    applyUrl: officialUrl,
+    pdfAttachments: /\.pdf($|\?)/i.test(officialUrl) ? [officialUrl] : [],
+    sourceRank: SOURCE_PRIORITY.rss_feed,
+    sourceReliability: reliability.label,
+    sourceEndpoint: source.officialApi || source.baseUrl,
+    sourceRecordId: sha256(recordSeed).slice(0, 16),
+    rawPayload: row,
+    tags: normalizeTags([source.name, organization, row.category].filter(Boolean)),
+    hot: false,
+  }
+  job.contentHash = generateJobHash(job)
+  return job
+}
+
+function mapHtmlJob(row, source) {
+  const organization = normalizeWhitespace(source.organization || source.name)
+  const title = normalizeWhitespace(row.title || `${organization} ประกาศรับสมัครงาน`)
+  const description = stripHtml(row.description || title)
+  const officialUrl = resolveUrl(row.link, source.officialApi || source.baseUrl) || source.baseUrl
+  const posted = normalizeDate(row.publishedAt || row.posted)
+  const reliability = getReliability(source.officialApi || source.baseUrl)
+  const recordSeed = row.id || row.link || `${title}|${posted || ''}`
+  const pdfAttachments = /\.pdf($|\?)/i.test(officialUrl) ? [officialUrl] : []
+  const job = {
+    title,
+    organization,
+    department: organization,
+    ministry: normalizeWhitespace(source.ministry || organization),
+    category: normalizeWhitespace(row.category || 'central'),
+    region: 'national',
+    location: 'ไม่ระบุ',
+    province: 'ไม่ระบุ',
+    salary: null,
+    positions: 1,
+    deadline: normalizeDate(row.deadline),
+    publishDate: posted,
+    posted,
+    qualification: '',
+    requirements: description,
+    contactInformation: '',
+    education: null,
+    type: 'ไม่ระบุ',
+    employmentType: 'ไม่ระบุ',
+    source: source.name,
+    url: officialUrl,
+    officialUrl,
+    applyUrl: officialUrl,
+    pdfAttachments,
+    sourceRank: SOURCE_PRIORITY.html_page,
+    sourceReliability: reliability.label,
+    sourceEndpoint: source.officialApi || source.baseUrl,
+    sourceRecordId: sha256(recordSeed).slice(0, 16),
+    rawPayload: row,
+    tags: normalizeTags([source.name, organization, row.category].filter(Boolean)),
+    hot: false,
+  }
+  job.contentHash = generateJobHash(job)
+  return job
+}
+
 function mapStandardJsonJob(row, source) {
   const organization = normalizeWhitespace(getFirstValue(row, ['organization', 'department', 'agency', 'office'], source.organization || source.name))
   const title = normalizeWhitespace(getFirstValue(row, ['title', 'position', 'name'], `${organization} รับสมัครงานราชการ`))
@@ -371,6 +677,20 @@ const SOURCE_PARSERS = {
       return payload.jobs || payload.items || payload.data || payload.results || []
     },
     mapRow: mapStandardJsonJob,
+  },
+  rss_jobs: {
+    accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml',
+    responseType: 'text',
+    priorityType: 'rss_feed',
+    getRows: parseRssItems,
+    mapRow: mapRssJob,
+  },
+  html_job_list: {
+    accept: 'text/html, application/xhtml+xml',
+    responseType: 'text',
+    priorityType: 'html_page',
+    getRows: parseHtmlJobItems,
+    mapRow: mapHtmlJob,
   },
 }
 
@@ -775,8 +1095,18 @@ module.exports = {
   getReliability,
   getSourceParser,
   ingestSource,
+  isOfficialThaiSourceUrl,
+  isPlaceholderUrl,
+  loadSourcesFromFile,
+  mapHtmlJob,
   mapOcscJob,
+  mapRssJob,
   mapStandardJsonJob,
+  parseHtmlJobItems,
+  parseRssItems,
+  resolveUrl,
   runIntelligenceAgent,
   titleSimilarity,
+  validateSource,
+  validateSourceCatalog,
 }
