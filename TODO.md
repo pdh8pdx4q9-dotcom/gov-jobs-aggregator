@@ -266,3 +266,19 @@
 - [x] Verified `npm test -- --run`
 - [x] Verified `npm run lint`
 - [x] Verified `npm run build`
+- [x] update label ให้ latest update from DB ที่มีการ run script เพื่อ update job
+
+## Session Summary — 2026-06-02 00:03 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md และ git status ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ DB ingest update label จาก TODO ที่เพิ่มใหม่
+- [x] แก้ `/api/jobs` stats ให้ `latestUpdate` ใช้ `job_ingest_runs.finished_at` ของ run ที่สำเร็จก่อน fallback ไป `jobs.updated_at/created_at`
+- [x] ส่ง `latestUpdateSource` จาก API เพื่อให้ frontend แยก `DB ingest`, `DB jobs`, และ `Offline` ได้ชัดเจน
+- [x] ปรับ Hero label เป็น `อัปเดตล่าสุด` พร้อม badge `DB ingest` เมื่อข้อมูลมาจากรอบรันสคริปต์
+- [x] เพิ่ม/ปรับ Home test ให้ตรวจ label ล่าสุดจาก ingest run
+- [x] Verified `node --check server/index.js`
+- [x] Verified `npm test -- --run src/test/Home.test.jsx`
+- [x] Verified `npm test -- --run` — 16 files, 117 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้

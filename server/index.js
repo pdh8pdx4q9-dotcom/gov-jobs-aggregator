@@ -97,12 +97,31 @@ app.get('/api/jobs', async (req, res) => {
     const [jobsResult, statsResult] = await Promise.all([
       pool.query(`SELECT * FROM jobs ${where} ORDER BY ${orderBy}`, params),
       pool.query(`
+        WITH job_stats AS (
+          SELECT
+            COUNT(*)::int AS total_jobs,
+            COALESCE(SUM(positions), 0)::int AS total_positions,
+            COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
+            MAX(GREATEST(COALESCE(updated_at, created_at), created_at)) AS latest_job_update
+          FROM jobs
+        ),
+        ingest_stats AS (
+          SELECT MAX(finished_at) AS latest_ingest_update
+          FROM job_ingest_runs
+          WHERE status = 'success'
+        )
         SELECT
-          COUNT(*)::int AS total_jobs,
-          COALESCE(SUM(positions), 0)::int AS total_positions,
-          COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
-          MAX(created_at)::date AS latest_update
-        FROM jobs
+          total_jobs,
+          total_positions,
+          open_jobs,
+          COALESCE(latest_ingest_update, latest_job_update)::date AS latest_update,
+          CASE
+            WHEN latest_ingest_update IS NOT NULL THEN 'ingest_run'
+            WHEN latest_job_update IS NOT NULL THEN 'job_table'
+            ELSE 'unknown'
+          END AS latest_update_source
+        FROM job_stats
+        CROSS JOIN ingest_stats
       `),
     ])
 
@@ -116,6 +135,7 @@ app.get('/api/jobs', async (req, res) => {
         totalPositions: stats.total_positions,
         openJobs: stats.open_jobs,
         latestUpdate: stats.latest_update,
+        latestUpdateSource: stats.latest_update_source,
       },
     })
   } catch (err) {

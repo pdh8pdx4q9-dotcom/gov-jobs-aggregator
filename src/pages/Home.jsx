@@ -32,6 +32,7 @@ export default function Home() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
   const latestUpdateLabel = formatThaiDate(stats.latestUpdate)
+  const latestUpdateSourceLabel = getLatestUpdateSourceLabel(stats.latestUpdateSource, fromApi)
 
   useEffect(() => { setPage(1) }, [search, category, region, sort, showClosed, pageSize])
 
@@ -74,8 +75,11 @@ export default function Home() {
           >
             👥 {stats.totalPositions.toLocaleString()} อัตราว่าง
           </button>
-          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20" title={`ข้อมูลล่าสุดจาก${fromApi ? 'ฐานข้อมูล' : 'ข้อมูล Offline'}`}>
-            📅 อัปเดต {latestUpdateLabel}{fromApi && <span className="ml-1 text-[9px] bg-green-400/30 text-green-200 px-1 rounded">DB</span>}
+          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20" title={latestUpdateSourceLabel.title}>
+            📅 อัปเดตล่าสุด {latestUpdateLabel}
+            <span className={`ml-1 text-[9px] px-1 rounded ${latestUpdateSourceLabel.className}`}>
+              {latestUpdateSourceLabel.badge}
+            </span>
           </span>
         </div>
       </div>
@@ -264,4 +268,28 @@ function formatThaiDate(value) {
     month: 'short',
     day: 'numeric',
   }).format(date)
+}
+
+function getLatestUpdateSourceLabel(source, fromApi) {
+  if (!fromApi) {
+    return {
+      badge: 'Offline',
+      title: 'ข้อมูลล่าสุดจากชุดข้อมูล Offline',
+      className: 'bg-white/20 text-blue-100',
+    }
+  }
+
+  if (source === 'ingest_run') {
+    return {
+      badge: '🗄️ DB ingest',
+      title: 'ข้อมูลล่าสุดจากรอบรันสคริปต์อัปเดตงานในฐานข้อมูล',
+      className: 'bg-green-400/30 text-green-100',
+    }
+  }
+
+  return {
+    badge: '🗄️ DB jobs',
+    title: 'ข้อมูลล่าสุดจากตารางงานในฐานข้อมูล',
+    className: 'bg-green-400/30 text-green-100',
+  }
 }

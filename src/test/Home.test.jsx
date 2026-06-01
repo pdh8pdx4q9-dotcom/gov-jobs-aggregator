@@ -31,6 +31,7 @@ vi.mock('../hooks/useJobs', () => ({
       openJobs: 61,
       totalPositions: 2432,
       latestUpdate: '2026-05-19',
+      latestUpdateSource: 'ingest_run',
     },
     loading: false,
     error: null,
@@ -53,7 +54,7 @@ describe('Home', () => {
     expect(screen.getByText('🟢 61 ตำแหน่งเปิดรับ')).toBeInTheDocument()
     expect(screen.getByText('📋 รวม 66 ตำแหน่ง')).toBeInTheDocument()
     expect(screen.getByText('👥 2,432 อัตราว่าง')).toBeInTheDocument()
-    expect(screen.getByText(/อัปเดต/)).toHaveTextContent('19 พ.ค. 2569')
-    expect(screen.getByText('🗄️ DB')).toBeInTheDocument()
+    expect(screen.getByText(/อัปเดตล่าสุด/)).toHaveTextContent('19 พ.ค. 2569')
+    expect(screen.getByText('🗄️ DB ingest')).toBeInTheDocument()
   })
 })

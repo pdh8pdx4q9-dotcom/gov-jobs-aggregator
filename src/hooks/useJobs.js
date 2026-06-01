@@ -93,6 +93,7 @@ function getMockStats() {
       const posted = job.posted || latest
       return posted > latest ? posted : latest
     }, '1970-01-01'),
+    latestUpdateSource: 'offline_seed',
   }
 }
 
@@ -103,5 +104,6 @@ function normalizeStats(stats = {}) {
     openJobs: Number(stats.openJobs ?? fallback.openJobs),
     totalPositions: Number(stats.totalPositions ?? fallback.totalPositions),
     latestUpdate: stats.latestUpdate || fallback.latestUpdate,
+    latestUpdateSource: stats.latestUpdateSource || fallback.latestUpdateSource,
   }
 }

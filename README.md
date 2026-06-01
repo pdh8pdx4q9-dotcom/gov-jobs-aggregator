@@ -33,6 +33,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint ที่ parser รองรับแน่นอน
 - Production ingest preflight command พร้อมแล้ว: `npm --prefix server run jobs:intel:preflight` จะบังคับ strict source catalog, ใช้ production catalog default, และรัน dry-run โดยไม่แตะ PostgreSQL
 - Production source readiness report พร้อมแล้ว: `npm --prefix server run jobs:sources:readiness` ตรวจ catalog แบบ offline ไม่ใช้ network/DB และบอก coverage warnings ก่อน live ingest
+- Home hero แสดง `อัปเดตล่าสุด` จากรอบ `job_ingest_runs` ที่สำเร็จใน DB แล้ว พร้อม fallback ไป `jobs.updated_at/created_at` หรือ offline seed
 - รอบรันจริง 2026-05-27 พบ 133 รายการจาก `https://jobapp.ocsc.go.th/jobapi/portal/jobs`; รอบตรวจซ้ำยืนยัน insert 0 / update 133 / duplicate 133
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
 
@@ -87,6 +88,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม `server/job-sources.production.json` และ `npm --prefix server run jobs:sources:validate:production` สำหรับ live catalog seed ที่ strict validation ผ่าน
 - เพิ่ม `npm --prefix server run jobs:intel:preflight` สำหรับตรวจ production catalog แบบ strict และ dry-run ก่อน live DB ingest
 - เพิ่ม `npm --prefix server run jobs:sources:readiness` สำหรับสร้าง offline readiness report ของ production catalog พร้อม warnings/manual review queue
+- เพิ่ม Home hero latest update label จากรอบ ingest script ใน DB พร้อม source badge
 
 ## Next Phase
 
@@ -134,6 +136,30 @@ JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --p
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-06-02 00:03 +07
+
+Government Job DB Ingest Latest Update Label
+
+- Read automation memory, workflow skill, README/TODO, git state, `/api/jobs` stats query, `useJobs`, Home hero, and Home test before coding; continued `gov-jobs-aggregator` because TODO had a fresh unchecked request to update the latest update label from DB script runs.
+- AI meeting summary: Product wanted freshness visible in the hero, Critic rejected using static/build dates, Engineer scoped API stats metadata, and Architect approved deriving latest update from successful ingest runs with safe DB/job/offline fallbacks.
+- Updated `/api/jobs` stats so `latestUpdate` prefers `job_ingest_runs.finished_at` for successful ingest script runs, then falls back to `jobs.updated_at/created_at`.
+- Added `latestUpdateSource` to the stats response and normalized frontend fallback metadata.
+- Updated the hero chip to show `อัปเดตล่าสุด` with `DB ingest`, `DB jobs`, or `Offline` badges.
+- Updated Home regression coverage for the DB ingest label.
+
+Checks Run:
+- `node --check server/index.js` -> passed
+- `npm test -- --run src/test/Home.test.jsx` -> 1 test passed
+- `npm test -- --run` -> 16 files, 117 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Push still depends on network/DNS access to `github.com`.
+- Live DB verification still needs a PostgreSQL environment with `server/schema.sql` applied.
+
+---
 
 Date: 2026-05-29 14:04 +07
 
