@@ -7,6 +7,15 @@
       "organization": "สำนักงาน ก.พ.",
       "ministry": "สำนักงานคณะกรรมการข้าราชการพลเรือน",
       "parser": "ocsc_api"
+    },
+    {
+      "name": "DOE Samut Sakhon Recruitment News",
+      "baseUrl": "https://www.doe.go.th/prd/samutsakhon",
+      "officialApi": "https://www.doe.go.th/prd/samutsakhon/news/param/site/156/cat/8/sub/0/pull/category/view/list-label",
+      "organization": "สำนักงานจัดหางานจังหวัดสมุทรสาคร",
+      "ministry": "กรมการจัดหางาน",
+      "parser": "html_job_list",
+      "notes": "Verified public page has a recruitment-news list and RSS link on 2026-06-02; keep live selector/manual review before production ingest."
     }
   ]
 }

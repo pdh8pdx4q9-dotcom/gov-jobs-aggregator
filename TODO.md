@@ -35,9 +35,28 @@
 - [x] สร้าง production source catalog seed จาก official JOB OCSC endpoint และรัน strict validation ผ่าน
 - [x] เพิ่ม production ingest preflight command สำหรับ strict catalog + dry-run ก่อน live DB ingest
 - [x] เพิ่ม offline source readiness report สำหรับ production catalog ก่อน live ingest
+- [x] Verify และเพิ่ม source official เพิ่มอย่างน้อย 1 แหล่งใน production catalog: DOE Samut Sakhon recruitment HTML page
 - [ ] Verify และเพิ่มรายการ source official จริงของกรม/กระทรวงที่มี API/RSS/JSON เมื่อ network access พร้อม
 - [ ] Verify หน้า official HTML/PDF รายหน่วยงานจริง แล้วเพิ่ม source-specific parser ถ้าจำเป็น
 - [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-06-02 13:03 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, production source catalog, validation/readiness tooling และ intelligence tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกเพิ่ม DOE HTML source แบบ strict-safe แทนเดา RSS/XML endpoint ที่ยัง verify URL ไม่ได้
+- [x] Web-verified หน้า Department of Employment Samut Sakhon `ข่าวประกาศรับสมัคร` ว่าอยู่บน official `www.doe.go.th`, มีรายการประกาศรับสมัคร และมีลิงก์ RSS บนหน้า public
+- [x] เพิ่ม `DOE Samut Sakhon Recruitment News` ใน `server/job-sources.production.json` ด้วย parser `html_job_list`, organization/ministry metadata และ note ว่าต้อง manual selector review ก่อน production ingest
+- [x] อัปเดต `src/test/govJobIntelligence.test.js` ให้ production catalog strict-safe มี 2 sources และ readiness ต้องมี HTML manual review
+- [x] Verified `npm --prefix server run jobs:sources:validate:production` — passed, 2 sources
+- [x] Verified `npm --prefix server run jobs:sources:readiness` — passed, `ready_with_warnings`, HTML manual review required
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 1 file, 24 tests passed
+- [x] Verified `npm test -- --run` — 17 files, 119 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [ ] Run live HTML selector/preflight verification บน runner ที่มี network ก่อน production DB ingest
+- [ ] Verify URL RSS/XML ของ DOE ให้แน่นอนก่อนเปลี่ยนจาก HTML parser เป็น RSS parser
+- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`)
 
 ## Session Summary — 2026-06-02 12:04 +07
 

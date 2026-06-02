@@ -31,7 +31,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Intelligence agent รองรับ source catalog แบบ JSON แล้ว ใช้ `--sources` หรือ `JOB_SOURCES_FILE` เพื่อเพิ่ม API/RSS/HTML official sources โดยไม่ต้องแก้ code
 - Source catalog validation กัน catalog ว่าง, source name ซ้ำ และ endpoint ซ้ำแล้ว เพื่อลด daily ingest misconfiguration
 - Source catalog strict validation พร้อมสำหรับ production แล้ว: กัน placeholder/example domains และบังคับ endpoint เป็น official `.go.th` หรือ `.or.th` ก่อน live daily ingest
-- Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint ที่ parser รองรับแน่นอน
+- Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint และเพิ่ม DOE Samut Sakhon recruitment page ที่ใช้ `html_job_list`
 - Production ingest preflight command พร้อมแล้ว: `npm --prefix server run jobs:intel:preflight` จะบังคับ strict source catalog, ใช้ production catalog default, และรัน dry-run โดยไม่แตะ PostgreSQL
 - Production source readiness report พร้อมแล้ว: `npm --prefix server run jobs:sources:readiness` ตรวจ catalog แบบ offline ไม่ใช้ network/DB และบอก coverage warnings ก่อน live ingest
 - Home hero แสดง `อัปเดตล่าสุด` จากรอบ `job_ingest_runs` ที่สำเร็จใน DB แล้ว พร้อม fallback ไป `jobs.updated_at/created_at` หรือ offline seed
@@ -103,7 +103,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ~~ต่อ public ad rendering/tracking จาก `admin_ads` table~~ ✅ done 2026-05-26
 - ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
-- เพิ่ม source official อื่น เช่น กรม/กระทรวงที่มี RSS/API และ parser เฉพาะเว็บที่ไม่มี API จริง
+- เพิ่ม source official อื่น เช่น กรม/กระทรวงที่มี RSS/API และ parser เฉพาะเว็บที่ไม่มี API จริง; DOE Samut Sakhon HTML source ถูกเพิ่มแล้วหนึ่งแหล่ง แต่ยังต้อง live selector review ก่อน ingest จริง
 - ~~เพิ่ม failure screenshot/artifact capture เมื่อ fallback parser ต้องอ่าน HTML/PDF~~ ✅ done 2026-05-28
 - ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
 - ~~เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)~~ ✅ foundation done 2026-06-02; production ต้องตั้ง Facebook App ID และ domain
@@ -141,6 +141,32 @@ VITE_FACEBOOK_APP_ID=your-facebook-app-id npm run build
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-06-02 13:03 +07
+
+Government Job Production Source Expansion
+
+- Read automation memory, workflow skill, README/TODO, git state, production source catalog, validation/readiness tooling, and intelligence tests before coding; continued `gov-jobs-aggregator` because production catalog still needed verified official source expansion.
+- AI meeting summary: Product wanted more official coverage, Critic blocked unverified RSS/XML endpoint guesses, Engineer scoped a strict-safe HTML source using the existing parser, and Architect approved adding DOE Samut Sakhon while deferring live ingest.
+- Web-verified the Department of Employment Samut Sakhon recruitment page: it is on `www.doe.go.th`, shows the `ข่าวประกาศรับสมัคร` list, and exposes an RSS link on the public page.
+- Added `DOE Samut Sakhon Recruitment News` to `server/job-sources.production.json` with parser `html_job_list`, official `.go.th` URLs, organization/ministry metadata, and a manual-review note.
+- Updated production catalog regression tests so readiness now expects two strict-safe sources, two parser families, and an HTML selector manual-review item.
+
+Checks Run:
+- `npm --prefix server run jobs:sources:validate:production` -> passed, 2 sources
+- `npm --prefix server run jobs:sources:readiness` -> passed, `ready_with_warnings`, HTML manual review required
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 1 file, 24 tests passed
+- `npm test -- --run` -> 17 files, 119 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+
+Blocked / Needs Human:
+- Run live HTML selector/preflight verification on a network-enabled runner before using DOE source for production DB ingest.
+- RSS/XML endpoint for the DOE page still needs exact URL verification before switching from HTML parser.
+- `git push origin main` is still blocked by DNS in this sandbox.
+
+---
 
 Date: 2026-06-02 12:04 +07
 

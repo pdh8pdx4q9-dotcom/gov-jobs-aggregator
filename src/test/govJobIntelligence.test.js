@@ -333,12 +333,18 @@ describe('government job intelligence helpers', () => {
   it('keeps the production source catalog strict-safe', () => {
     const sources = validateSourceCatalog(productionSourceCatalog.sources, { strict: true })
 
-    expect(sources).toHaveLength(1)
+    expect(sources).toHaveLength(2)
     expect(sources[0]).toMatchObject({
       name: 'JOB OCSC',
       baseUrl: 'https://job.ocsc.go.th',
       officialApi: 'https://jobapp.ocsc.go.th/jobapi/portal/jobs',
       parser: 'ocsc_api',
+    })
+    expect(sources[1]).toMatchObject({
+      name: 'DOE Samut Sakhon Recruitment News',
+      baseUrl: 'https://www.doe.go.th/prd/samutsakhon',
+      officialApi: 'https://www.doe.go.th/prd/samutsakhon/news/param/site/156/cat/8/sub/0/pull/category/view/list-label',
+      parser: 'html_job_list',
     })
   })
 
@@ -359,16 +365,21 @@ describe('government job intelligence helpers', () => {
     const report = buildSourceReadinessReport(sources, { strict: true })
 
     expect(report.status).toBe('ready_with_warnings')
-    expect(report.endpointHosts).toEqual(['jobapp.ocsc.go.th'])
+    expect(report.endpointHosts).toEqual(['jobapp.ocsc.go.th', 'www.doe.go.th'])
     expect(report.checks).toMatchObject({
       strictValidation: true,
       officialEndpointDomains: true,
-      parserFamilies: ['ocsc_api'],
-      requiresManualReview: false,
+      parserFamilies: ['html_job_list', 'ocsc_api'],
+      requiresManualReview: true,
     })
     expect(report.warnings.map((warning) => warning.code)).toEqual([
       'limited_source_coverage',
-      'single_parser_family',
+    ])
+    expect(report.manualReview).toEqual([
+      expect.objectContaining({
+        source: 'DOE Samut Sakhon Recruitment News',
+        code: 'html_selector_verification',
+      }),
     ])
   })
 
