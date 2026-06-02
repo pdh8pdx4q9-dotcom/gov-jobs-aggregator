@@ -160,11 +160,12 @@ Checks Run:
 - `npm run lint` -> passed
 - `npm run build` -> passed
 - `git diff --check` -> passed
+- Local commit created: `08c251d feat: add DOE job source catalog entry`
 
 Blocked / Needs Human:
 - Run live HTML selector/preflight verification on a network-enabled runner before using DOE source for production DB ingest.
 - RSS/XML endpoint for the DOE page still needs exact URL verification before switching from HTML parser.
-- `git push origin main` is still blocked by DNS in this sandbox.
+- `git push origin main` -> blocked by DNS: `Could not resolve host: github.com`.
 
 ---
 
