@@ -56,6 +56,7 @@
 - [x] Verified `git diff --check`
 - [x] Local commit created: `08c251d feat: add DOE job source catalog entry`
 - [x] Attempted `git push origin main`; blocked by DNS `Could not resolve host: github.com`
+- [x] Summary email sent to `siseof@gmail.com`
 - [ ] Run live HTML selector/preflight verification บน runner ที่มี network ก่อน production DB ingest
 - [ ] Verify URL RSS/XML ของ DOE ให้แน่นอนก่อนเปลี่ยนจาก HTML parser เป็น RSS parser
 - [ ] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`)

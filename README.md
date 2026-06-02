@@ -161,6 +161,7 @@ Checks Run:
 - `npm run build` -> passed
 - `git diff --check` -> passed
 - Local commit created: `08c251d feat: add DOE job source catalog entry`
+- Summary email sent to `siseof@gmail.com`
 
 Blocked / Needs Human:
 - Run live HTML selector/preflight verification on a network-enabled runner before using DOE source for production DB ingest.
