@@ -18,7 +18,7 @@
 
 ## Next Ideas
 
-- [ ] กดเข้าไปในหน้า detail ให้ user สามารถ comment แสดงความคิดเห็นได้ผ่าน Facebook login (ต้องมี FB App ID จริงจากผู้ใช้)
+- [x] กดเข้าไปในหน้า detail ให้ user สามารถ comment แสดงความคิดเห็นได้ผ่าน Facebook login (foundation พร้อมแล้ว; production ต้องมี FB App ID จริงจากผู้ใช้)
 - [x] เพิ่มบทความ การเตรียมตัวการสมัครงาน / วิธีสอบสัมภาษณ์ / จิตวิทยาสำหรับ HR เพื่อคัดคนเข้างาน
 - [x] ต่อ public ad rendering/tracking จาก `admin_ads`
 - [x] เพิ่ม expiry handling สำหรับ JWT session และล้าง session หมดอายุอัตโนมัติ
@@ -38,6 +38,25 @@
 - [ ] Verify และเพิ่มรายการ source official จริงของกรม/กระทรวงที่มี API/RSS/JSON เมื่อ network access พร้อม
 - [ ] Verify หน้า official HTML/PDF รายหน่วยงานจริง แล้วเพิ่ม source-specific parser ถ้าจำเป็น
 - [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-06-02 12:04 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, Job Detail page, SEO canonical helper และ tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ Facebook Comments foundation แบบ config-driven แทน hardcode App ID หรือทำ fake login
+- [x] เพิ่ม `src/components/FacebookComments.jsx` พร้อม canonical job URL, Thai Facebook SDK loader, `fb-root`, SDK parse hook และ fallback เมื่อยังไม่มี `VITE_FACEBOOK_APP_ID`
+- [x] ต่อ component เข้าหน้า `src/pages/JobDetail.jsx` ใต้ CTA และก่อน detail ad placement
+- [x] เพิ่ม `src/test/FacebookComments.test.jsx` และขยาย `src/test/JobDetail.test.jsx`
+- [x] Verified `npm test -- --run src/test/FacebookComments.test.jsx src/test/JobDetail.test.jsx` — 2 files, 5 tests passed
+- [x] Verified `npm test -- --run` — 17 files, 119 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Verified `git diff --check`
+- [x] Local commit created: `feat: add job detail facebook comments`
+- [x] Attempted `git push origin main`; blocked by DNS `Could not resolve host: github.com`
+- [x] Summary email sent to `siseof@gmail.com`
+- [ ] ตั้งค่า Facebook App ID จริงและ allowed domain ใน Facebook Developer ก่อน production comments ใช้งานจริง
+- [ ] Manual responsive browser QA หลัง sandbox เปิด dev server ได้ (`listen EPERM 127.0.0.1:5173`)
+- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`)
 
 ## Session Summary — 2026-05-29 14:04 +07
 

@@ -7,6 +7,7 @@ import { getJobPdfDocument } from '../utils/jobDocuments'
 import { getApplyUrl } from '../utils/jobLinks'
 import SEOHead from '../components/SEOHead'
 import PublicAd from '../components/PublicAd'
+import FacebookComments from '../components/FacebookComments'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -199,6 +200,8 @@ export default function JobDetail() {
           ⚠️ กรุณาตรวจสอบรายละเอียดและเงื่อนไขกับหน่วยงานต้นสังกัดก่อนสมัคร
         </p>
       </div>
+
+      <FacebookComments job={job} />
 
       {/* Ad Banner — detail_sidebar */}
       <PublicAd placement="detail_sidebar" />

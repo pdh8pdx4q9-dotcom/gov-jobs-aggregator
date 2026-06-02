@@ -30,6 +30,7 @@ describe('JobDetail', () => {
   })
 
   it('renders apply link from API job detail', async () => {
+    vi.stubEnv('VITE_FACEBOOK_APP_ID', '')
     globalThis.fetch = vi.fn((url) => {
       if (url.includes('/api/jobs/999')) {
         return Promise.resolve({
@@ -105,6 +106,8 @@ describe('JobDetail', () => {
     expect(screen.getByRole('link', { name: /เปิด PDF/i })).toHaveAttribute('href', 'https://apply.ocsc.go.th/job/999/notice.pdf')
     expect(screen.getByTitle('ประกาศรับสมัครฉบับ PDF')).toHaveAttribute('src', 'https://apply.ocsc.go.th/job/999/notice.pdf')
     expect(screen.getByText('ข้อมูลล่าสุดจากฐานข้อมูล')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /ความคิดเห็นเกี่ยวกับตำแหน่งนี้/i })).toBeInTheDocument()
+    expect(screen.getByText('รอเชื่อมต่อ Facebook')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /นักวิเคราะห์ระบบ/i })).toHaveAttribute('href', '/job/1000')
   })
 

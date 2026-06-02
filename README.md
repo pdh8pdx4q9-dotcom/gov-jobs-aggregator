@@ -21,6 +21,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Admin ads API patch commit แล้ว และ local `main` sync กับ `origin/main` แล้ว
 - Job card แสดงสถานะหมดเขตรับสมัครด้วยพื้นหลังสีแดงและข้อความวันหมดเขตชัดเจนแล้ว
 - Job detail แสดงเอกสารประกาศรับสมัคร PDF เมื่อข้อมูลมี PDF URL ที่ปลอดภัยแล้ว
+- Job detail มี Facebook Comments module แบบ config-driven แล้ว พร้อม fallback เมื่อยังไม่มี Facebook App ID จริง
 - `public/sitemap.xml` generate ได้จาก canonical data source แล้ว ครอบคลุม static routes, job detail 50 หน้า, และ article 3 หน้า
 - Government Job Intelligence Agent ดึงข้อมูลจาก official OCSC API ได้แล้ว, บันทึก API endpoint/schema/reliability ลง DB, และ upsert งานด้วย hash + source record dedupe
 - Parser failure artifact capture พร้อมใช้งานแล้ว: เมื่อ discovery/fetch/ingest ล้มเหลว agent จะบันทึก metadata JSON, raw HTML snapshot และ path ลง `job_ingest_failures`
@@ -74,6 +75,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม expiry-aware admin session handling สำหรับ JWT และ cleanup เมื่อ API ตอบ 401
 - เพิ่ม expired job card state: พื้นหลังสีแดง, badge `หมดเขตรับสมัครแล้ว`, และข้อความ `หมดเขต xxxxxxx รับสมัครแล้ว`
 - เพิ่ม PDF document helper และ PDF embed ในหน้า job detail สำหรับประกาศรับสมัครที่เป็นไฟล์ PDF
+- เพิ่ม Facebook Comments module ในหน้า Job Detail พร้อมโหลด Facebook SDK เฉพาะเมื่อมี `VITE_FACEBOOK_APP_ID`
 - เพิ่ม `/articles` และ `/articles/:slug` — 3 บทความ SEO ภาษาไทย (เตรียมสมัครงาน, เทคนิคสัมภาษณ์, จิตวิทยา HR)
 - เพิ่ม `npm run sitemap` เพื่อ export sitemap จาก `JOBS` และ `articles` แทน static/manual list
 - เพิ่ม `server/govJobIntelligence.js` และ `server/run-gov-job-agent.js` สำหรับ daily official-source discovery, API detection, schema caching, source reliability, dedupe และ PostgreSQL upsert
@@ -104,7 +106,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม source official อื่น เช่น กรม/กระทรวงที่มี RSS/API และ parser เฉพาะเว็บที่ไม่มี API จริง
 - ~~เพิ่ม failure screenshot/artifact capture เมื่อ fallback parser ต้องอ่าน HTML/PDF~~ ✅ done 2026-05-28
 - ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
-- เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)
+- ~~เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)~~ ✅ foundation done 2026-06-02; production ต้องตั้ง Facebook App ID และ domain
 - ~~เพิ่มบทความเตรียมตัวสมัครงานราชการ วิธีสอบสัมภาษณ์ และจิตวิทยา HR~~ ✅ done 2026-05-26
 
 ## Commands
@@ -131,11 +133,40 @@ JOB_SOURCES_FILE=server/job-sources.production.json npm --prefix server run jobs
 
 # Admin ads API env
 JWT_SECRET=change-me ADMIN_USERNAME=admin ADMIN_PASSWORD=strong-password npm --prefix server run dev
+
+# Facebook Comments env
+VITE_FACEBOOK_APP_ID=your-facebook-app-id npm run build
 ```
 
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-06-02 12:04 +07
+
+Government Job Detail Facebook Comments Foundation
+
+- Read automation memory, workflow skill, README/TODO, git state, Job Detail page, SEO canonical helper, and current tests before coding; continued `gov-jobs-aggregator` because TODO still had the Facebook comment/login detail-page item.
+- AI meeting summary: Product wanted comments available on detail pages, Critic blocked fake login or hardcoded Facebook App IDs, Engineer scoped a config-driven Facebook Comments plugin with a public fallback, and Architect approved a safe foundation while deferring production App ID/domain verification.
+- Added `FacebookComments` component with canonical job URLs, Thai Facebook SDK loading, `fb-root` creation, SDK parse hook, and fallback state when `VITE_FACEBOOK_APP_ID` is missing.
+- Mounted comments below the job detail CTA before the detail ad placement.
+- Added focused regression tests for missing-config fallback, configured SDK/plugin markup, and Job Detail integration.
+
+Checks Run:
+- `npm test -- --run src/test/FacebookComments.test.jsx src/test/JobDetail.test.jsx` -> 2 files, 5 tests passed
+- `npm test -- --run` -> 17 files, 119 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- `git diff --check` -> passed
+- Local commit created: `feat: add job detail facebook comments`
+- Summary email sent to `siseof@gmail.com`
+
+Blocked / Needs Human:
+- Production comments still need a real Facebook App ID and allowed domain setup.
+- `git push origin main` is blocked by DNS: `Could not resolve host: github.com`.
+- Manual responsive browser QA remains blocked by sandbox port binding.
+
+---
 
 Date: 2026-06-02 00:03 +07
 
