@@ -999,4 +999,7 @@ API Detection: ไม่พบ official government API endpoint ในรอบ�
 - [ ] deploy Vercel — ดู GitHub Actions workflow ที่สร้างแล้ว หรือ connect repo ใน Vercel dashboard (needs human)
 
 
-By UP-Thawatchai — siseof@gmail.com
+Develop by **UP Thawatchai**
+
+📍 บ้านอาเนียร์ บ้านแม่เทินเหนือ ตำบลแม่สิน อำเภอศรีสัชนาลัย จังหวัดสุโขทัย 64130  
+LINE: **sinjugu** | Email: **siseof@gmail.com**

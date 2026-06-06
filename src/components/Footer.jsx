@@ -6,7 +6,7 @@ export default function Footer() {
         <p className="text-white/60 text-sm mb-4">ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ</p>
         <div className="h-px bg-white/10 mb-5" />
         <address className="not-italic text-white/50 text-xs leading-6">
-          Develop by UP Thawatchai X Claude AI<br />
+          Develop by UP Thawatchai<br />
           บ้านอาเนียร์ บ้านแม่เทินเหนือ ตำบลแม่สิน อำเภอศรีสัชนาลัย จังหวัดสุโขทัย 64130<br />
           Ad contact LINE: sinjugu &nbsp;|&nbsp; <a href="mailto:siseof@gmail.com" className="underline hover:text-white transition-colors">siseof@gmail.com</a>
         </address>
