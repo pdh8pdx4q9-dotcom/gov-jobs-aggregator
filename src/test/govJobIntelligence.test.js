@@ -333,7 +333,7 @@ describe('government job intelligence helpers', () => {
   it('keeps the production source catalog strict-safe', () => {
     const sources = validateSourceCatalog(productionSourceCatalog.sources, { strict: true })
 
-    expect(sources).toHaveLength(2)
+    expect(sources).toHaveLength(3)
     expect(sources[0]).toMatchObject({
       name: 'JOB OCSC',
       baseUrl: 'https://job.ocsc.go.th',
@@ -344,6 +344,12 @@ describe('government job intelligence helpers', () => {
       name: 'DOE Samut Sakhon Recruitment News',
       baseUrl: 'https://www.doe.go.th/prd/samutsakhon',
       officialApi: 'https://www.doe.go.th/prd/samutsakhon/news/param/site/156/cat/8/sub/0/pull/category/view/list-label',
+      parser: 'html_job_list',
+    })
+    expect(sources[2]).toMatchObject({
+      name: 'DOE Main Recruitment News',
+      baseUrl: 'https://www.doe.go.th/prd/main',
+      officialApi: 'https://www.doe.go.th/prd/main/news/param/site/1/cat/8/sub/0/pull/category/view/list-label',
       parser: 'html_job_list',
     })
   })
@@ -365,6 +371,7 @@ describe('government job intelligence helpers', () => {
     const report = buildSourceReadinessReport(sources, { strict: true })
 
     expect(report.status).toBe('ready_with_warnings')
+    expect(report.sourceCount).toBe(3)
     expect(report.endpointHosts).toEqual(['jobapp.ocsc.go.th', 'www.doe.go.th'])
     expect(report.checks).toMatchObject({
       strictValidation: true,
@@ -372,12 +379,14 @@ describe('government job intelligence helpers', () => {
       parserFamilies: ['html_job_list', 'ocsc_api'],
       requiresManualReview: true,
     })
-    expect(report.warnings.map((warning) => warning.code)).toEqual([
-      'limited_source_coverage',
-    ])
+    expect(report.warnings).toEqual([])
     expect(report.manualReview).toEqual([
       expect.objectContaining({
         source: 'DOE Samut Sakhon Recruitment News',
+        code: 'html_selector_verification',
+      }),
+      expect.objectContaining({
+        source: 'DOE Main Recruitment News',
         code: 'html_selector_verification',
       }),
     ])

@@ -31,9 +31,10 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Intelligence agent รองรับ source catalog แบบ JSON แล้ว ใช้ `--sources` หรือ `JOB_SOURCES_FILE` เพื่อเพิ่ม API/RSS/HTML official sources โดยไม่ต้องแก้ code
 - Source catalog validation กัน catalog ว่าง, source name ซ้ำ และ endpoint ซ้ำแล้ว เพื่อลด daily ingest misconfiguration
 - Source catalog strict validation พร้อมสำหรับ production แล้ว: กัน placeholder/example domains และบังคับ endpoint เป็น official `.go.th` หรือ `.or.th` ก่อน live daily ingest
-- Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint และเพิ่ม DOE Samut Sakhon recruitment page ที่ใช้ `html_job_list`
+- Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint, DOE Samut Sakhon recruitment page, และ DOE main recruitment page ที่ใช้ `html_job_list`
 - Production ingest preflight command พร้อมแล้ว: `npm --prefix server run jobs:intel:preflight` จะบังคับ strict source catalog, ใช้ production catalog default, และรัน dry-run โดยไม่แตะ PostgreSQL
 - Production source readiness report พร้อมแล้ว: `npm --prefix server run jobs:sources:readiness` ตรวจ catalog แบบ offline ไม่ใช้ network/DB และบอก coverage warnings ก่อน live ingest
+- Production source catalog ขยายเป็น 3 official sources แล้ว หลังตรวจ live HTML ของ DOE main recruitment page
 - Home hero แสดง `อัปเดตล่าสุด` จากรอบ `job_ingest_runs` ที่สำเร็จใน DB แล้ว พร้อม fallback ไป `jobs.updated_at/created_at` หรือ offline seed
 - รอบรันจริง 2026-05-27 พบ 133 รายการจาก `https://jobapp.ocsc.go.th/jobapi/portal/jobs`; รอบตรวจซ้ำยืนยัน insert 0 / update 133 / duplicate 133
 - ยังไม่สามารถ audit DB จริงใน sandbox นี้ได้เพราะสิทธิ์ environment บล็อก PostgreSQL
@@ -91,6 +92,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - เพิ่ม `npm --prefix server run jobs:intel:preflight` สำหรับตรวจ production catalog แบบ strict และ dry-run ก่อน live DB ingest
 - เพิ่ม `npm --prefix server run jobs:sources:readiness` สำหรับสร้าง offline readiness report ของ production catalog พร้อม warnings/manual review queue
 - เพิ่ม Home hero latest update label จากรอบ ingest script ใน DB พร้อม source badge
+- เพิ่ม DOE main recruitment page เข้า production source catalog เป็น official HTML source แหล่งที่ 3
 
 ## Next Phase
 
@@ -141,6 +143,32 @@ VITE_FACEBOOK_APP_ID=your-facebook-app-id npm run build
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-06-12 18:02 +07
+
+Government Job Production Catalog Expansion
+
+- Read automation memory, workflow skill, README/TODO, git state, production source catalog, readiness tooling, and intelligence tests before coding; continued `gov-jobs-aggregator` because TODO still had official source expansion work.
+- AI meeting summary: Product wanted broader official coverage, Critic blocked unreviewed RSS/API guesses, Engineer scoped one strict-safe HTML catalog entry, and Architect approved DOE main recruitment source while deferring live ingest.
+- Verified the Department of Employment main recruitment page: it is on `www.doe.go.th`, the page title is `ประกาศรับสมัครงาน : กรมการจัดหางาน`, and the page exposes a recruitment RSS link.
+- Added `DOE Main Recruitment News` to `server/job-sources.production.json` with parser `html_job_list`, official `.go.th` URLs, ministry metadata, and a note to review RSS/feed metadata before switching parser.
+- Updated production catalog regression tests so readiness expects 3 strict-safe official sources, no limited-coverage warning, and HTML manual-review items for both DOE pages.
+
+Checks Run:
+- `npm --prefix server run jobs:sources:validate:production` -> passed, 3 sources
+- `npm --prefix server run jobs:sources:readiness` -> passed, `ready_with_warnings`, no limited-coverage warning, HTML manual review required
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 1 file, 24 tests passed
+- `npm test -- --run` -> 17 files, 119 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+- Summary email sent to `siseof@gmail.com`
+- Local commit pushed to GitHub: `feat: add DOE main job source`
+
+Blocked / Needs Human:
+- Run live HTML selector/preflight verification on a network-enabled runner before using DOE sources for production DB ingest.
+- Review DOE RSS feed item metadata before switching either DOE source from HTML parser to RSS parser.
+
+---
 
 Date: 2026-06-02 13:03 +07
 

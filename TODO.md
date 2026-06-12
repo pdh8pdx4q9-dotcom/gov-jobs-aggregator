@@ -40,6 +40,24 @@
 - [ ] Verify หน้า official HTML/PDF รายหน่วยงานจริง แล้วเพิ่ม source-specific parser ถ้าจำเป็น
 - [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
 
+## Session Summary — 2026-06-12 18:02 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, production source catalog, readiness tooling และ intelligence tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกเพิ่ม DOE main recruitment source แบบ strict-safe แทนเดา RSS/API parser ที่ยังไม่ได้ตรวจ feed item
+- [x] Web-verified หน้า Department of Employment main `ประกาศรับสมัครงาน` ว่าอยู่บน official `www.doe.go.th`, title ตรงกับหน้ารับสมัครงาน และหน้า public มีลิงก์ RSS
+- [x] เพิ่ม `DOE Main Recruitment News` ใน `server/job-sources.production.json` ด้วย parser `html_job_list`, organization/ministry metadata และ note ว่าต้อง review RSS/feed metadata ก่อนเปลี่ยน parser
+- [x] อัปเดต `src/test/govJobIntelligence.test.js` ให้ production catalog strict-safe มี 3 sources, readiness ไม่มี limited coverage warning, และมี HTML manual review ทั้ง DOE Samut Sakhon + DOE Main
+- [x] Verified `npm --prefix server run jobs:sources:validate:production` — passed, 3 sources
+- [x] Verified `npm --prefix server run jobs:sources:readiness` — passed, `ready_with_warnings`, no limited-coverage warning
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 24 tests passed
+- [x] Verified `npm test -- --run` — 17 files, 119 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [x] Summary email sent to `siseof@gmail.com`
+- [x] Push to GitHub สำเร็จ: `feat: add DOE main job source`
+- [ ] Run live HTML selector/preflight verification บน runner ที่มี network ก่อน production DB ingest
+- [ ] Review DOE RSS feed item metadata ก่อนเปลี่ยน DOE sources จาก HTML parser เป็น RSS parser
+
 ## Session Summary — 2026-06-02 13:03 +07
 
 - [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, production source catalog, validation/readiness tooling และ intelligence tests ก่อนเริ่มงาน

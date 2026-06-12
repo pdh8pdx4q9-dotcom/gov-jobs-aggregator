@@ -16,6 +16,15 @@
       "ministry": "กรมการจัดหางาน",
       "parser": "html_job_list",
       "notes": "Verified public page has a recruitment-news list and RSS link on 2026-06-02; keep live selector/manual review before production ingest."
+    },
+    {
+      "name": "DOE Main Recruitment News",
+      "baseUrl": "https://www.doe.go.th/prd/main",
+      "officialApi": "https://www.doe.go.th/prd/main/news/param/site/1/cat/8/sub/0/pull/category/view/list-label",
+      "organization": "กรมการจัดหางาน",
+      "ministry": "กระทรวงแรงงาน",
+      "parser": "html_job_list",
+      "notes": "Verified public page title and recruitment-news list on 2026-06-12; page exposes an RSS link, but keep HTML parser until feed item metadata is reviewed."
     }
   ]
 }
