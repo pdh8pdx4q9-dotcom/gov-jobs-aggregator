@@ -32,6 +32,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - Source catalog validation กัน catalog ว่าง, source name ซ้ำ และ endpoint ซ้ำแล้ว เพื่อลด daily ingest misconfiguration
 - Source catalog strict validation พร้อมสำหรับ production แล้ว: กัน placeholder/example domains และบังคับ endpoint เป็น official `.go.th` หรือ `.or.th` ก่อน live daily ingest
 - Production source catalog seed พร้อมแล้วที่ `server/job-sources.production.json` โดยเริ่มจาก official JOB OCSC endpoint, DOE Samut Sakhon recruitment page, และ DOE main recruitment page ที่ใช้ `html_job_list`
+- HTML job-list parser scope ถูก harden สำหรับ DOE live pages แล้ว: เมื่อพบ `.rst-newsandhot-post` จะดึงเฉพาะ announcement cards ไม่ดึง header/menu/footer links และ hash รวม source URL เพื่อกันประกาศ title ซ้ำชนกัน
 - Production ingest preflight command พร้อมแล้ว: `npm --prefix server run jobs:intel:preflight` จะบังคับ strict source catalog, ใช้ production catalog default, และรัน dry-run โดยไม่แตะ PostgreSQL
 - Production source readiness report พร้อมแล้ว: `npm --prefix server run jobs:sources:readiness` ตรวจ catalog แบบ offline ไม่ใช้ network/DB และบอก coverage warnings ก่อน live ingest
 - Production source catalog ขยายเป็น 3 official sources แล้ว หลังตรวจ live HTML ของ DOE main recruitment page
@@ -106,6 +107,7 @@ GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
 - ~~เพิ่ม refresh-token flow เมื่อ backend มี refresh endpoint~~ ✅ done 2026-05-27
 - ทำ live smoke test สำหรับ `/admin/login` กับ PostgreSQL/admin credentials จริง
 - เพิ่ม source official อื่น เช่น กรม/กระทรวงที่มี RSS/API และ parser เฉพาะเว็บที่ไม่มี API จริง; DOE Samut Sakhon HTML source ถูกเพิ่มแล้วหนึ่งแหล่ง แต่ยังต้อง live selector review ก่อน ingest จริง
+- Live preflight ของ DOE HTML selectors ผ่านแล้ว 2026-06-13: `DOE Samut Sakhon Recruitment News` และ `DOE Main Recruitment News` พบ source ละ 20 announcement cards หลังตัด header/menu/footer noise
 - ~~เพิ่ม failure screenshot/artifact capture เมื่อ fallback parser ต้องอ่าน HTML/PDF~~ ✅ done 2026-05-28
 - ~~ต่อ dynamic sitemap/detail route export จาก canonical data source~~ ✅ done 2026-05-26
 - ~~เพิ่ม Facebook comment/login ในหน้า detail (ต้องมี FB App ID จริงจากผู้ใช้)~~ ✅ foundation done 2026-06-02; production ต้องตั้ง Facebook App ID และ domain
@@ -143,6 +145,31 @@ VITE_FACEBOOK_APP_ID=your-facebook-app-id npm run build
 ## QA / Known Issues
 
 ### Latest Session
+
+Date: 2026-06-13 05:07 +07
+
+Government Job Live HTML Preflight Hardening
+
+- Read automation memory, workflow skill, README/TODO, git state, production source catalog, parser code, and intelligence tests before coding; continued `gov-jobs-aggregator` because TODO still had live selector/preflight verification.
+- AI meeting summary: Product wanted trustworthy official coverage, Critic flagged that previous DOE dry-run samples included header/menu noise, Engineer scoped parser hardening plus regression tests, and Architect approved parser work while deferring PostgreSQL live ingest.
+- Ran live preflight before changes: OCSC passed, but DOE HTML samples included non-announcement links such as `HELP` and policy-plan documents.
+- Hardened `html_job_list` parsing to prefer DOE-style `.rst-newsandhot-post` announcement cards when present, while keeping the conservative anchor fallback for other agency pages.
+- Updated HTML job hashes to include source record / official URL so repeated announcement titles from different DOE files do not collide during ingest.
+
+Checks Run:
+- `npm --prefix server run jobs:sources:validate:production` -> passed, 3 sources
+- `npm --prefix server run jobs:sources:readiness` -> passed, `ready_with_warnings`; manual review remains tracked for HTML sources
+- `npm --prefix server run jobs:intel:preflight` -> passed; OCSC 98 records, DOE Samut Sakhon 20 cards, DOE Main 20 cards
+- `npm test -- --run src/test/govJobIntelligence.test.js` -> 1 file, 26 tests passed
+- `npm test -- --run` -> 17 files, 121 tests passed
+- `npm run lint` -> passed
+- `npm run build` -> passed
+
+Blocked / Needs Human:
+- Live PostgreSQL ingest still needs real DB credentials/environment.
+- Admin ads smoke test still needs real `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and database access.
+
+---
 
 Date: 2026-06-12 18:02 +07
 

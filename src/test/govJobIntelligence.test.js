@@ -575,6 +575,55 @@ describe('government job intelligence helpers', () => {
     expect(items[1].title).toBe('สมัครงาน วิศวกรโยธา')
   })
 
+  it('scopes DOE-style HTML parsing to announcement list cards', () => {
+    const items = parseHtmlJobItems(`
+      <header>
+        <a href="http://doe.go.th/prd/DOE-Help_v.1.0.pdf" title="คำแนะนำเว็บไซต์">
+          <span>HELP</span>
+        </a>
+        <a href="/prd/main/strategy/param/site/1/cat/1/sub/0/pull/category/view/list-label">
+          แผนปฏิบัติราชการ
+        </a>
+      </header>
+      <div class="container">
+        <div class="col-xs-12 rst-newsandhot-post">
+          <div class="rst-newsandhot-post-content">
+            <a title="ประกาศกรมการจัดหางาน เรื่อง รับสมัครคนหางานเพื่อไปทำงานในไต้หวัน"
+               href="https://www.doe.go.th/prd/download/download_by_pool_file/145862">
+              <div>ประกาศกรมการจัดหางาน เรื่อง รับสมัครคนหางานเพื่อไปทำงานในไต้หวัน</div>
+            </a>
+          </div>
+        </div>
+        <div class="col-xs-12 rst-newsandhot-post">
+          <div class="rst-newsandhot-post-content">
+            <a title="ตำแหน่งงานประจำวันที่ 15 สิงหาคม 2567"
+               href="https://www.doe.go.th/prd/download/download_by_pool_file/121770">
+              <div>ตำแหน่งงานประจำวันที่ 15 สิงหาคม 2567</div>
+            </a>
+          </div>
+        </div>
+        <div class="doe-pagination">
+          <a href="/prd/main/news/param/site/1/cat/8/sub/0/pull/category/view/list-label?page=2">2</a>
+        </div>
+      </div>
+    `)
+
+    expect(items).toEqual([
+      {
+        title: 'ประกาศกรมการจัดหางาน เรื่อง รับสมัครคนหางานเพื่อไปทำงานในไต้หวัน',
+        link: 'https://www.doe.go.th/prd/download/download_by_pool_file/145862',
+        description: 'ประกาศกรมการจัดหางาน เรื่อง รับสมัครคนหางานเพื่อไปทำงานในไต้หวัน',
+        category: '',
+      },
+      {
+        title: 'ตำแหน่งงานประจำวันที่ 15 สิงหาคม 2567',
+        link: 'https://www.doe.go.th/prd/download/download_by_pool_file/121770',
+        description: 'ตำแหน่งงานประจำวันที่ 15 สิงหาคม 2567',
+        category: '',
+      },
+    ])
+  })
+
   it('maps HTML announcement rows to normalized job records', () => {
     const htmlSource = {
       name: 'Provincial Jobs',
@@ -596,6 +645,27 @@ describe('government job intelligence helpers', () => {
     expect(job.pdfAttachments).toEqual(['https://province.go.th/uploads/recruit-admin.pdf'])
     expect(job.sourceRank).toBe(SOURCE_PRIORITY.html_page)
     expect(job.sourceRecordId).toHaveLength(16)
+  })
+
+  it('keeps repeated HTML announcement titles distinct by source URL', () => {
+    const htmlSource = {
+      name: 'DOE Samut Sakhon Recruitment News',
+      baseUrl: 'https://www.doe.go.th/prd/samutsakhon',
+      officialApi: 'https://www.doe.go.th/prd/samutsakhon/news/param/site/156/cat/8/sub/0/pull/category/view/list-label',
+      parser: 'html_job_list',
+      organization: 'สำนักงานจัดหางานจังหวัดสมุทรสาคร',
+    }
+    const first = mapHtmlJob({
+      title: 'ประกาศรายชื่อผู้ผ่านการคัดเลือกเป็นลูกจ้างชั่วคราว',
+      link: 'https://www.doe.go.th/prd/download/download_by_pool_file/142509',
+    }, htmlSource)
+    const second = mapHtmlJob({
+      title: 'ประกาศรายชื่อผู้ผ่านการคัดเลือกเป็นลูกจ้างชั่วคราว',
+      link: 'https://www.doe.go.th/prd/download/download_by_pool_file/141663',
+    }, htmlSource)
+
+    expect(first.sourceRecordId).not.toBe(second.sourceRecordId)
+    expect(first.contentHash).not.toBe(second.contentHash)
   })
 
   it('ingests HTML job lists through the parser registry in dry-run mode', async () => {

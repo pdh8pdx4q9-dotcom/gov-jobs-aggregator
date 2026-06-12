@@ -273,6 +273,7 @@ function generateJobHash(job) {
     normalizeWhitespace(job.organization || job.department).toLowerCase(),
     job.publishDate || job.posted || '',
     job.deadline || '',
+    job.sourceRecordId || job.officialUrl || job.url || '',
   ].join('|'))
 }
 
@@ -458,6 +459,17 @@ function getHtmlAttributeValue(attributes = '', attributeName) {
   return match ? decodeXmlEntities(match[1]) : ''
 }
 
+function parseHtmlAnchor(match) {
+  const href = getHtmlAttributeValue(match[1], 'href')
+  const title = normalizeWhitespace(getHtmlAttributeValue(match[1], 'title')) || stripHtml(match[2]) || href
+  return {
+    title,
+    link: href,
+    description: title,
+    category: '',
+  }
+}
+
 function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
   const text = normalizeWhitespace(`${title} ${href}`).toLowerCase()
   if (!text) return false
@@ -475,22 +487,17 @@ function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
 
 function parseHtmlJobItems(html = '') {
   const text = String(html)
-  const links = [...text.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+  const postBlocks = [...text.matchAll(/<div\b[^>]*class=["'][^"']*\brst-newsandhot-post\b[^"']*["'][^>]*>([\s\S]*?)(?=<div\b[^>]*class=["'][^"']*\brst-newsandhot-post\b|<div\b[^>]*class=["'][^"']*\bdoe-pagination\b|<\/div>\s*<\/div>\s*<\/div>\s*<!--|$)/gi)]
+    .map((match) => match[1])
+  const scopedHtml = postBlocks.length ? postBlocks.join('\n') : text
+  const trustScopedList = postBlocks.length > 0
+  const links = [...scopedHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
   const seen = new Set()
 
-  return links.map((match) => {
-    const href = getHtmlAttributeValue(match[1], 'href')
-    const title = stripHtml(match[2]) || href
-    const item = {
-      title,
-      link: href,
-      description: title,
-      category: '',
-    }
-    return item
-  }).filter((item) => {
+  return links.map(parseHtmlAnchor).filter((item) => {
     const key = `${item.title}|${item.link}`
-    if (!item.link || seen.has(key) || !isLikelyJobAnnouncement({ title: item.title, href: item.link })) return false
+    if (!item.link || seen.has(key)) return false
+    if (!trustScopedList && !isLikelyJobAnnouncement({ title: item.title, href: item.link })) return false
     seen.add(key)
     return true
   })

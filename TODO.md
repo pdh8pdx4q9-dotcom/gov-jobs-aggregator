@@ -37,8 +37,27 @@
 - [x] เพิ่ม offline source readiness report สำหรับ production catalog ก่อน live ingest
 - [x] Verify และเพิ่ม source official เพิ่มอย่างน้อย 1 แหล่งใน production catalog: DOE Samut Sakhon recruitment HTML page
 - [ ] Verify และเพิ่มรายการ source official จริงของกรม/กระทรวงที่มี API/RSS/JSON เมื่อ network access พร้อม
-- [ ] Verify หน้า official HTML/PDF รายหน่วยงานจริง แล้วเพิ่ม source-specific parser ถ้าจำเป็น
+- [x] Verify หน้า DOE official HTML recruitment list จริง และ harden source-specific selector scope สำหรับ `.rst-newsandhot-post`
+- [ ] Verify หน้า official HTML/PDF รายหน่วยงานอื่น แล้วเพิ่ม source-specific parser ถ้าจำเป็น
 - [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-06-13 05:07 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md, git status, production source catalog, parser code และ intelligence tests ก่อนเริ่มงาน
+- [x] ประชุม Architect/Critic/Engineer/Product Manager และเลือกทำ live selector/preflight hardening สำหรับ `gov-jobs-aggregator`
+- [x] รัน live preflight ก่อนแก้ พบว่า DOE HTML parser ดึง header/menu/footer noise เช่น `HELP` และเอกสารแผนราชการเข้ามาเป็น sample jobs
+- [x] แก้ `parseHtmlJobItems()` ให้ใช้ `.rst-newsandhot-post` announcement cards เมื่อเจอโครงสร้าง DOE-style และ fallback เป็น conservative anchor parser สำหรับเว็บอื่น
+- [x] แก้ `generateJobHash()` ให้รวม `sourceRecordId` / `officialUrl` / `url` กันประกาศ title ซ้ำแต่คนละไฟล์ชนกันตอน ingest
+- [x] เพิ่ม regression tests สำหรับ DOE-style scoped parsing และ repeated title hash uniqueness
+- [x] Verified `npm --prefix server run jobs:sources:validate:production` — passed, 3 sources
+- [x] Verified `npm --prefix server run jobs:sources:readiness` — passed, `ready_with_warnings`
+- [x] Verified `npm --prefix server run jobs:intel:preflight` — passed; OCSC 98 records, DOE Samut Sakhon 20 cards, DOE Main 20 cards
+- [x] Verified `npm test -- --run src/test/govJobIntelligence.test.js` — 26 tests passed
+- [x] Verified `npm test -- --run` — 17 files, 121 tests passed
+- [x] Verified `npm run lint`
+- [x] Verified `npm run build`
+- [ ] Run live PostgreSQL ingest with real DB credentials/environment
+- [ ] Run admin ads smoke test with real `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and PostgreSQL access
 
 ## Session Summary — 2026-06-12 18:02 +07
 
@@ -55,7 +74,7 @@
 - [x] Verified `npm run build`
 - [x] Summary email sent to `siseof@gmail.com`
 - [x] Push to GitHub สำเร็จ: `feat: add DOE main job source`
-- [ ] Run live HTML selector/preflight verification บน runner ที่มี network ก่อน production DB ingest
+- [x] Run live HTML selector/preflight verification บน runner ที่มี network ก่อน production DB ingest
 - [ ] Review DOE RSS feed item metadata ก่อนเปลี่ยน DOE sources จาก HTML parser เป็น RSS parser
 
 ## Session Summary — 2026-06-02 13:03 +07
