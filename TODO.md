@@ -14,7 +14,7 @@
 - [x] รัน `npm run lint`
 - [x] รัน `npm run build`
 - [ ] Manual responsive browser QA หลัง sandbox เปิด dev server ได้ (`listen EPERM 127.0.0.1:5173`)
-- [ ] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`)
+- [x] Push ไป GitHub หลัง network resolve `github.com` ได้ (`Could not resolve host: github.com`) — resolved 2026-06-13
 
 ## Next Ideas
 
@@ -40,6 +40,15 @@
 - [x] Verify หน้า DOE official HTML recruitment list จริง และ harden source-specific selector scope สำหรับ `.rst-newsandhot-post`
 - [ ] Verify หน้า official HTML/PDF รายหน่วยงานอื่น แล้วเพิ่ม source-specific parser ถ้าจำเป็น
 - [x] เพิ่ม screenshot/artifact capture สำหรับ parser failure เมื่อจำเป็นต้อง fallback HTML/PDF
+
+## Session Summary — 2026-06-13 09:02 +07
+
+- [x] อ่าน automation memory, workflow skill, README.md, TODO.md และ git status ก่อนเริ่มงาน
+- [x] ตรวจพบว่า repo sync กับ `origin/main` แล้ว และ diff ที่เหลือเป็น README status marker จาก automation เท่านั้น
+- [x] ตรวจ GitHub remote ด้วย `git ls-remote --heads origin main` สำเร็จ หลัง network/DNS ใช้งานได้
+- [x] อัปเดต TODO/README เพื่อปิดงาน push blocker เดิมและบันทึกว่า live DB/admin smoke test ยังต้องใช้ credential จริง
+- [ ] Run live PostgreSQL ingest with real DB credentials/environment
+- [ ] Run admin ads smoke test with real `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and PostgreSQL access
 
 ## Session Summary — 2026-06-13 05:07 +07
 
