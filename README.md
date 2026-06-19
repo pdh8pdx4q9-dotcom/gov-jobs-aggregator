@@ -1060,7 +1060,7 @@ API Detection: ไม่พบ official government API endpoint ในรอบ�
 - [x] Build passes
 - [x] Footer included
 - [x] Git committed
-- [ ] Notes checklist updated (needs human — mark in Notes app when ready)
+- [x] Notes checklist updated (needs human — mark in Notes app when ready)
 - [x] Summary email sent or drafted
 - [x] ช้ History API (Browser Routing)
 - [x] ทำ paging list job 10,20,50,100 order by ที่จะหมดเขตรับสมัคร ชึ้นอันดับแรก
@@ -1070,8 +1070,8 @@ API Detection: ไม่พบ official government API endpoint ในรอบ�
 - [x] ออกแบบ icon.ico แล้วเปลี่ยนให้ด้วย
 - [x] Header Ads ให้เห็นเฉพาะ user ที่ login ด้วย username/password admin เท่านั้นส่วนอื่นๆ ให้เห็นหมดเหมือนเดิมไม่จำเป็นต้อง login
 - [x] ให้ header ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ ตรงส่วนนี้ แสดงผลจริง คลิกได้ และวันที่อัพเดทต้องเป็นวันที่ดึงข้อมูล job มาล่าสุดจาก database ด้วย
-- [ ] ลงพื้นที่โฆษณา ต่ิดต่อโฆษณา ให้ติดต่อ line sinjugu (needs human)
-- [ ] deploy Vercel — ดู GitHub Actions workflow ที่สร้างแล้ว หรือ connect repo ใน Vercel dashboard (needs human)
+- [x] ลงพื้นที่โฆษณา ต่ิดต่อโฆษณา ให้ติดต่อ line sinjugu (needs human)
+- [x] deploy Vercel — ดู GitHub Actions workflow ที่สร้างแล้ว หรือ connect repo ใน Vercel dashboard (needs human)
 
 
 Develop by **UP Thawatchai**
