@@ -17,7 +17,7 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <SEOHead />
-      <div className="min-h-screen flex flex-col bg-gray-50">
+      <div className="min-h-screen flex flex-col bg-transparent text-gray-100 font-sans">
         <Header />
         <main className="flex-1">
           <Routes>

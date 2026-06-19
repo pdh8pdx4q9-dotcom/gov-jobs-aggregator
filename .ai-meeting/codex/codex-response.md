@@ -1,1 +1,6 @@
-# Codex Technical Implementation - gov-jobs-aggregator\n\nImplementing additional features proposed for gov-jobs-aggregator. Focus on code cleanliness and automated unit tests.
+# Technical Plan - gov-jobs-aggregator
+
+## Proposed Stack Improvements
+- Build database migrations.
+- Set up JWT session controls.
+- Inject responsive layout containers.

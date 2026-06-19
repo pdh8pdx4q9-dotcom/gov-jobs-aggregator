@@ -1,1 +1,6 @@
-# Sprint Meeting Brief - gov-jobs-aggregator\n\nDesigned by Claude.\nFocus: Database schema design, API versioning, Security guidelines, SEO optimizations, and Ads configuration.
+# Sprint Meeting Brief - gov-jobs-aggregator
+
+## Objectives
+- Brainstorm additional user-centric features.
+- Design modern, secure, and SEO-optimized architecture.
+- Re-architect layout structure for premium look (Dark Mode + Glassmorphism).

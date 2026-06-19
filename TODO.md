@@ -18,6 +18,14 @@
 
 ## Next Ideas
 
+## 🤖 Codex Additional Ideas (Sourced by Codex & Claude)
+
+- [ ] AI-powered job qualification match-scoring based on user education & background
+- [ ] Interactive provincial map displaying government job distributions
+- [ ] Real-time Line & Telegram notifications for matched government agencies
+- [ ] Career path pathfinding roadmap tool for entry-level civil servants
+
+
 - [x] กดเข้าไปในหน้า detail ให้ user สามารถ comment แสดงความคิดเห็นได้ผ่าน Facebook login (foundation พร้อมแล้ว; production ต้องมี FB App ID จริงจากผู้ใช้)
 - [x] เพิ่มบทความ การเตรียมตัวการสมัครงาน / วิธีสอบสัมภาษณ์ / จิตวิทยาสำหรับ HR เพื่อคัดคนเข้างาน
 - [x] ต่อ public ad rendering/tracking จาก `admin_ads`
