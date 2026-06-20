@@ -64,10 +64,10 @@ export default function FacebookComments({ job }) {
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Community</p>
-          <h2 id="job-comments-title" className="text-lg font-bold text-gray-900">
+          <h2 id="job-comments-title" className="text-lg font-bold text-white">
             ความคิดเห็นเกี่ยวกับตำแหน่งนี้
           </h2>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-white/60">
             พูดคุย แชร์ประสบการณ์สอบ และช่วยกันตรวจข้อมูลประกาศจาก Facebook
           </p>
         </div>
@@ -77,7 +77,7 @@ export default function FacebookComments({ job }) {
       </div>
 
       {isConfigured ? (
-        <div ref={containerRef} className="overflow-hidden rounded-xl border border-gray-100 bg-gray-50 p-3">
+        <div ref={containerRef} className="overflow-hidden rounded-xl border border-white/10 bg-white/5 p-3">
           <div
             className="fb-comments"
             data-href={commentUrl}

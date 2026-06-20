@@ -7,5 +7,5 @@
 - **Career path pathfinding roadmap tool for entry-level civil servants**
 
 ## 🔍 SEO & Ads Strategy
-- **SEO Strategy:** Dynamic OpenGraph, Meta Title, Description, and Twitter card tags generated on detail routes using React Helmet Async.
-- **Ads Integration:** Google AdSense interstitial banners shown on job details, mid-tier sponsored job listings, and inline lists.
+- **SEO Strategy:** Optimized meta tags, structured JSON-LD schemes, and dynamic OpenGraph templates to rank organic search results.
+- **Ads Integration:** Non-intrusive banner placement inside grid lists, detail screens, and VIP subscription pathways.

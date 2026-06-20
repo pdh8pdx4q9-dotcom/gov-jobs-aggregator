@@ -36,13 +36,13 @@ export default function AdminLogin() {
       <div className="card space-y-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-thai-blue">Admin login</p>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1">เข้าสู่ระบบผู้ดูแล</h1>
-          <p className="text-sm text-gray-500 mt-2">ใช้บัญชี API สำหรับจัดการโฆษณา หรือเปิด local fallback ระหว่างพัฒนา</p>
+          <h1 className="text-2xl font-bold text-white mt-1">เข้าสู่ระบบผู้ดูแล</h1>
+          <p className="text-sm text-white/60 mt-2">ใช้บัญชี API สำหรับจัดการโฆษณา หรือเปิด local fallback ระหว่างพัฒนา</p>
         </div>
 
         <form onSubmit={submitLogin} className="space-y-4">
           <label className="block">
-            <span className="block text-xs font-semibold text-gray-500 mb-1">Admin username</span>
+            <span className="block text-xs font-semibold text-white/60 mb-1">Admin username</span>
             <input
               value={draft.username}
               onChange={event => setDraft({ ...draft, username: event.target.value })}
@@ -53,7 +53,7 @@ export default function AdminLogin() {
           </label>
 
           <label className="block">
-            <span className="block text-xs font-semibold text-gray-500 mb-1">Admin password</span>
+            <span className="block text-xs font-semibold text-white/60 mb-1">Admin password</span>
             <input
               type="password"
               value={draft.password}
@@ -75,7 +75,7 @@ export default function AdminLogin() {
           ใช้ local fallback
         </button>
 
-        <Link to="/" className="block text-center text-sm text-gray-500 hover:text-thai-blue">
+        <Link to="/" className="block text-center text-sm text-white/60 hover:text-thai-blue">
           กลับหน้าแรก
         </Link>
       </div>

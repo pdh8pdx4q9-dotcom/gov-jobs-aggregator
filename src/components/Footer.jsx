@@ -1,6 +1,6 @@
 export default function Footer() {
   return (
-    <footer className="mt-16 border-t border-gray-100 bg-thai-blue py-10 px-4">
+    <footer className="mt-16 border-t border-white/10 bg-thai-blue py-10 px-4">
       <div className="max-w-4xl mx-auto text-center">
         <p className="text-white font-bold text-lg mb-1">งานราชการ<span className="text-thai-gold">ไทย</span></p>
         <p className="text-white/60 text-sm mb-4">ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ</p>

@@ -1,12 +1,25 @@
 # API Specification - gov-jobs-aggregator
 
-## Endpoints
-POST /api/v1/users/register - Register a new user
-POST /api/v1/users/login - Login user & return JWT token
-GET /api/v1/jobs/match - Retrieve job matches with AI scoring
-POST /api/v1/alerts/subscribe - Subscribe to job notifications (Line/Email)
-GET /api/v1/predictions/salary - Estimate job salary brackets based on level and ministry
+## Core Endpoints
+- `POST /api/v1/auth/register` - Create user profile and credentials
+- `POST /api/v1/auth/login` - Authenticate user and return JWT session tokens
+- `GET /api/v1/gov-jobs-aggregator/dashboard` - Retrieve personalized dashboard state
+- `POST /api/v1/gov-jobs-aggregator/action` - Commit workspace changes or state mutations
+- `GET /api/v1/gov-jobs-aggregator/analytics` - Extract statistics, user progress, or summaries
 
 ## Response Format
-- Success: JSON object with status metadata and payload
-- Error: Structured JSON response outlining error codes and user-friendly error messages
+- **Success (200/201):**
+  ```json
+  {
+    "status": "success",
+    "data": {}
+  }
+  ```
+- **Error (400/401/403/500):**
+  ```json
+  {
+    "status": "error",
+    "message": "User-friendly description of what went wrong",
+    "code": "ERROR_CODE"
+  }
+  ```

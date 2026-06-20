@@ -19,8 +19,7 @@ export default function Header() {
     >
       {label}
       {badge !== null && badge > 0 && (
-        <span className="absolute -top-1.5 -right-1 bg-thai-red text-white text-[10px] font-bold
-          min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center leading-none">
+        <span className="absolute -top-1.5 -right-1 bg-thai-red text-white text-[10px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center leading-none">
           {badge > 99 ? '99+' : badge}
         </span>
       )}
@@ -28,7 +27,7 @@ export default function Header() {
   )
 
   return (
-    <header className="sticky top-0 z-50 bg-thai-blue shadow-md">
+    <header className="sticky top-0 z-50 bg-thai-blue shadow-premium">
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2 font-bold">
           <span className="text-2xl">🏛️</span>

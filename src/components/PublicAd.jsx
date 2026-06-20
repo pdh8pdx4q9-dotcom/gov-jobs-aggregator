@@ -31,10 +31,10 @@ export default function PublicAd({ placement, className = 'mb-5' }) {
       <div className={`${className} rounded-xl border-2 border-dashed border-gray-200 bg-white/60 flex items-center gap-3 py-3 px-4 text-gray-400 text-xs hover:border-[#f5a623] hover:bg-yellow-50/40 transition-colors group cursor-pointer`}>
         <span className="text-lg">📢</span>
         <div>
-          <p className="font-medium text-gray-500 group-hover:text-[#f5a623] transition-colors">พื้นที่โฆษณา</p>
+          <p className="font-medium text-white/60 group-hover:text-[#f5a623] transition-colors">พื้นที่โฆษณา</p>
           <p>ติดต่อลงโฆษณา: siseof@gmail.com · LINE: sinjugu</p>
         </div>
-        <span className="ml-auto bg-gray-100 group-hover:bg-yellow-100 text-gray-400 group-hover:text-[#f5a623] text-[10px] px-2 py-0.5 rounded font-medium transition-colors shrink-0">AD</span>
+        <span className="ml-auto bg-white/5 group-hover:bg-yellow-100 text-white/40 group-hover:text-[#f5a623] text-[10px] px-2 py-0.5 rounded font-medium transition-colors shrink-0">AD</span>
       </div>
     )
   }
@@ -59,8 +59,8 @@ export default function PublicAd({ placement, className = 'mb-5' }) {
         <span className="text-2xl shrink-0">📢</span>
       )}
       <div className="flex-1 min-w-0">
-        <p className="font-semibold text-gray-700 truncate group-hover:text-[#003f87] transition-colors">{ad.title}</p>
-        <p className="text-gray-400 truncate">{ad.advertiser}</p>
+        <p className="font-semibold text-white/80 truncate group-hover:text-[#003f87] transition-colors">{ad.title}</p>
+        <p className="text-white/40 truncate">{ad.advertiser}</p>
       </div>
       <span className="ml-auto bg-yellow-100 text-[#f5a623] text-[10px] px-2 py-0.5 rounded font-medium shrink-0">AD</span>
     </a>

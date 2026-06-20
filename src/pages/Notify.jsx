@@ -44,11 +44,11 @@ export default function Notify() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <div className="text-6xl mb-4">✅</div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">ลงทะเบียนสำเร็จ!</h2>
-        <p className="text-gray-500 mb-1">เราจะแจ้งเตือนตำแหน่งงานราชการใหม่ไปที่</p>
+        <h2 className="text-2xl font-bold text-white mb-2">ลงทะเบียนสำเร็จ!</h2>
+        <p className="text-white/60 mb-1">เราจะแจ้งเตือนตำแหน่งงานราชการใหม่ไปที่</p>
         <p className="font-semibold text-thai-blue mb-6">{email}</p>
-        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-sm text-gray-600 text-left mb-6">
-          <p className="font-semibold text-gray-700 mb-2">สรุปการตั้งค่า</p>
+        <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 text-sm text-white/70 text-left mb-6">
+          <p className="font-semibold text-white/80 mb-2">สรุปการตั้งค่า</p>
           <div className="space-y-1">
             <p>📂 หมวด: {selectedCats.includes('all') ? 'ทั้งหมด' : selectedCats.map(id => CATEGORIES.find(c => c.id === id)?.label).join(', ')}</p>
             <p>🗺️ ภูมิภาค: {REGIONS.find(r => r.id === region)?.label}</p>
@@ -61,7 +61,7 @@ export default function Notify() {
         >
           เปลี่ยนการตั้งค่า
         </button>
-        <p className="text-xs text-gray-400 mt-6">
+        <p className="text-xs text-white/40 mt-6">
           ⚠️ ฟีเจอร์นี้อยู่ในช่วง Beta — ระบบแจ้งเตือนจริงจะเปิดใช้เร็วๆ นี้
         </p>
       </div>
@@ -73,8 +73,8 @@ export default function Notify() {
       {/* Hero */}
       <div className="text-center mb-8">
         <div className="text-5xl mb-3">🔔</div>
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">แจ้งเตือนงานราชการใหม่</h1>
-        <p className="text-gray-500 text-sm">
+        <h1 className="text-2xl font-bold text-white mb-2">แจ้งเตือนงานราชการใหม่</h1>
+        <p className="text-white/60 text-sm">
           รับอีเมลทันทีเมื่อมีตำแหน่งงานที่คุณสนใจเปิดรับสมัคร ไม่พลาดทุกโอกาส
         </p>
       </div>
@@ -82,7 +82,7 @@ export default function Notify() {
       <form onSubmit={handleSubmit} className="card space-y-6">
         {/* Email */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-white/80 mb-2">
             📧 อีเมล <span className="text-red-500">*</span>
           </label>
           <input
@@ -98,7 +98,7 @@ export default function Notify() {
 
         {/* Category selection */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-white/80 mb-2">
             📂 หมวดงานที่สนใจ
           </label>
           <div className="flex flex-wrap gap-2">
@@ -122,7 +122,7 @@ export default function Notify() {
 
         {/* Region */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-white/80 mb-2">
             🗺️ ภูมิภาค
           </label>
           <select
@@ -138,7 +138,7 @@ export default function Notify() {
 
         {/* Frequency */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-white/80 mb-2">
             ⏰ ความถี่การแจ้งเตือน
           </label>
           <div className="flex flex-wrap gap-2">
@@ -164,7 +164,7 @@ export default function Notify() {
           <button type="submit" className="btn-primary w-full justify-center text-base py-3">
             🔔 ลงทะเบียนรับการแจ้งเตือน
           </button>
-          <p className="text-xs text-gray-400 text-center mt-3">
+          <p className="text-xs text-white/40 text-center mt-3">
             ยกเลิกได้ตลอดเวลา · ไม่มีสแปม · ข้อมูลปลอดภัย 100%
           </p>
         </div>
@@ -179,8 +179,8 @@ export default function Notify() {
         ].map(item => (
           <div key={item.title} className="card text-center py-4">
             <div className="text-2xl mb-1">{item.icon}</div>
-            <p className="font-semibold text-gray-800 text-sm">{item.title}</p>
-            <p className="text-xs text-gray-400 mt-0.5">{item.desc}</p>
+            <p className="font-semibold text-white/90 text-sm">{item.title}</p>
+            <p className="text-xs text-white/40 mt-0.5">{item.desc}</p>
           </div>
         ))}
       </div>

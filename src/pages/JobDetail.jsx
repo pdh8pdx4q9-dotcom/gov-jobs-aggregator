@@ -23,7 +23,7 @@ export default function JobDetail() {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center text-gray-500">
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center text-white/60">
         <div className="text-5xl mb-4 animate-pulse">📄</div>
         <p>กำลังโหลดรายละเอียดตำแหน่ง...</p>
       </div>
@@ -34,8 +34,8 @@ export default function JobDetail() {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="text-5xl mb-4">🔍</div>
-        <p className="text-gray-500 mb-2">ไม่พบตำแหน่งนี้</p>
-        {error && <p className="text-xs text-gray-400 mb-4">{error}</p>}
+        <p className="text-white/60 mb-2">ไม่พบตำแหน่งนี้</p>
+        {error && <p className="text-xs text-white/40 mb-4">{error}</p>}
         <Link to="/" className="btn-primary">← กลับหน้าหลัก</Link>
       </div>
     )
@@ -53,7 +53,7 @@ export default function JobDetail() {
       <SEOHead job={job} />
       <button
         onClick={() => navigate(-1)}
-        className="text-sm text-gray-400 hover:text-gray-600 mb-4 flex items-center gap-1"
+        className="text-sm text-white/40 hover:text-gray-600 mb-4 flex items-center gap-1"
       >
         ← กลับ
       </button>
@@ -61,12 +61,12 @@ export default function JobDetail() {
       <div className="card mb-4">
         {/* Header */}
         <div className="flex items-start gap-4 mb-4">
-          <div className="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-3xl shrink-0">
+          <div className="w-14 h-14 rounded-2xl bg-blue-500/10 flex items-center justify-center text-3xl shrink-0">
             {cat?.icon || '🏛️'}
           </div>
           <div className="flex-1">
             <div className="flex items-start justify-between gap-2">
-              <h1 className="text-xl font-bold text-gray-900 leading-tight">{job.title}</h1>
+              <h1 className="text-xl font-bold text-white leading-tight">{job.title}</h1>
               <button
                 onClick={() => toggle(job.id)}
                 className={`text-2xl transition-colors shrink-0 ${
@@ -76,8 +76,8 @@ export default function JobDetail() {
                 {isFav(job.id) ? '★' : '☆'}
               </button>
             </div>
-            <p className="text-gray-500 text-sm mt-1">{job.department}</p>
-            <p className="text-gray-400 text-xs">{job.ministry}</p>
+            <p className="text-white/60 text-sm mt-1">{job.department}</p>
+            <p className="text-white/40 text-xs">{job.ministry}</p>
             {fromApi && <p className="text-[11px] text-green-600 mt-2">ข้อมูลล่าสุดจากฐานข้อมูล</p>}
             {!fromApi && error && <p className="text-[11px] text-amber-600 mt-2">{error}</p>}
           </div>
@@ -102,7 +102,7 @@ export default function JobDetail() {
                status === 'soon' ? `เหลือเวลา ${daysLeft} วัน!` :
                'เปิดรับสมัคร'}
             </p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-white/60">
               หมดเขต: {new Date(job.deadline).toLocaleDateString('th-TH', {
                 weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
               })}
@@ -120,27 +120,27 @@ export default function JobDetail() {
             { icon: '🏷️', label: 'ประเภท', value: job.type },
             { icon: '📋', label: 'แหล่งข้อมูล', value: job.source },
           ].map(item => (
-            <div key={item.label} className="bg-gray-50 rounded-xl p-3">
-              <p className="text-xs text-gray-400 mb-1 flex items-center gap-1">
+            <div key={item.label} className="bg-white/5 rounded-xl p-3">
+              <p className="text-xs text-white/40 mb-1 flex items-center gap-1">
                 <span>{item.icon}</span> {item.label}
               </p>
-              <p className="text-sm font-semibold text-gray-800">{item.value}</p>
+              <p className="text-sm font-semibold text-white/90">{item.value}</p>
             </div>
           ))}
         </div>
 
         {/* Requirements */}
         <div className="mb-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">📌 คุณสมบัติ</h3>
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
-            <p className="text-sm text-gray-700">{job.requirements}</p>
+          <h3 className="text-sm font-semibold text-white/80 mb-2">📌 คุณสมบัติ</h3>
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3">
+            <p className="text-sm text-white/80">{job.requirements}</p>
           </div>
         </div>
 
         {/* Tags */}
         <div className="flex flex-wrap gap-2 mb-5">
           {job.tags.map(tag => (
-            <span key={tag} className="badge bg-gray-100 text-gray-500">#{tag}</span>
+            <span key={tag} className="badge bg-white/5 text-white/60">#{tag}</span>
           ))}
         </div>
 
@@ -157,12 +157,12 @@ export default function JobDetail() {
                 href={pdfDocument.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-secondary justify-center border-red-200 bg-white text-red-700 hover:bg-red-50"
+                className="btn-secondary justify-center border-red-200 glass-panel text-red-700 hover:bg-red-50"
               >
                 เปิด PDF
               </a>
             </div>
-            <div className="overflow-hidden rounded-xl border border-red-100 bg-white">
+            <div className="overflow-hidden rounded-xl border border-red-100 glass-panel">
               <iframe
                 title={pdfDocument.title}
                 src={pdfDocument.url}
@@ -196,7 +196,7 @@ export default function JobDetail() {
           </button>
         </div>
 
-        <p className="text-center text-xs text-gray-400 mt-3">
+        <p className="text-center text-xs text-white/40 mt-3">
           ⚠️ กรุณาตรวจสอบรายละเอียดและเงื่อนไขกับหน่วยงานต้นสังกัดก่อนสมัคร
         </p>
       </div>
@@ -208,7 +208,7 @@ export default function JobDetail() {
 
       {/* Related */}
       <div>
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-500">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white/60">
           <h2>ตำแหน่งอื่นๆ ในหมวดเดียวกัน</h2>
           {relatedFromApi && !relatedLoading && (
             <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">
@@ -223,11 +223,11 @@ export default function JobDetail() {
         </div>
 
         {relatedLoading ? (
-          <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
+          <div className="rounded-2xl border border-dashed border-white/10 glass-panel px-4 py-5 text-sm text-white/40">
             กำลังโหลดตำแหน่งที่เกี่ยวข้อง...
           </div>
         ) : relatedJobs.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
+          <div className="rounded-2xl border border-dashed border-white/10 glass-panel px-4 py-5 text-sm text-white/40">
             ยังไม่มีตำแหน่งอื่นในหมวดนี้
           </div>
         ) : (
@@ -236,12 +236,12 @@ export default function JobDetail() {
               <Link
                 key={j.id}
                 to={`/job/${j.id}`}
-                className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:border-blue-200 transition-colors"
+                className="flex items-center gap-3 p-3 glass-panel border border-white/10 rounded-xl hover:border-blue-200 transition-colors"
               >
                 <span className="text-lg">{cat?.icon}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-800 truncate">{j.title}</p>
-                  <p className="text-xs text-gray-400 truncate">{j.department}</p>
+                  <p className="text-sm font-medium text-white/90 truncate">{j.title}</p>
+                  <p className="text-xs text-white/40 truncate">{j.department}</p>
                 </div>
                 <span className="text-xs text-gray-300 shrink-0">→</span>
               </Link>

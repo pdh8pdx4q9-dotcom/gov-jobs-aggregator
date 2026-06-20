@@ -1,31 +1,26 @@
 # Database Schema - gov-jobs-aggregator
 
--- Schema for gov-jobs-aggregator
+-- Designed by Claude for gov-jobs-aggregator
+
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(100),
-    education_level VARCHAR(100),
-    major_field VARCHAR(100),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE job_alerts (
+CREATE TABLE user_settings (
     id SERIAL PRIMARY KEY,
     user_id INT REFERENCES users(id) ON DELETE CASCADE,
-    alert_keywords VARCHAR(255),
-    region_filter VARCHAR(50),
-    ministry_filter VARCHAR(100),
-    active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    dark_mode BOOLEAN DEFAULT TRUE,
+    notifications_enabled BOOLEAN DEFAULT TRUE,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE match_predictions (
+CREATE TABLE gov_jobs_aggregator_records (
     id SERIAL PRIMARY KEY,
     user_id INT REFERENCES users(id) ON DELETE CASCADE,
-    job_title VARCHAR(255),
-    score_percentage NUMERIC(5,2),
-    matched_qualifications TEXT[],
+    record_data JSONB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

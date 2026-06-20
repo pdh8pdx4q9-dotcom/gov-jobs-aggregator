@@ -42,7 +42,7 @@ export default function Home() {
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 page-in">
       {/* Hero */}
-      <div className="relative text-center mb-8 bg-gradient-to-br from-[#003f87] via-[#0055b3] to-[#1a6fd4] rounded-2xl py-8 px-6 overflow-hidden shadow-lg">
+      <div className="relative text-center mb-8 bg-gradient-to-br from-[#003f87] via-[#0055b3] to-[#1a6fd4] rounded-2xl py-8 px-6 overflow-hidden shadow-premium">
         <div className="absolute -top-6 -left-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute -bottom-8 -right-8 w-40 h-40 bg-[#f5a623]/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute top-2 right-10 w-16 h-16 bg-white/5 rounded-full blur-xl pointer-events-none" />
@@ -117,7 +117,7 @@ export default function Home() {
       </div>
 
       {/* Filters row */}
-      <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-gray-100">
+      <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-white/10">
         <select
           value={region}
           onChange={e => setRegion(e.target.value)}
@@ -138,7 +138,7 @@ export default function Home() {
           ))}
         </select>
 
-        <label className="flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer">
+        <label className="flex items-center gap-1.5 text-xs text-white/60 cursor-pointer">
           <input
             type="checkbox"
             checked={showClosed}
@@ -148,7 +148,7 @@ export default function Home() {
           แสดงที่ปิดรับแล้ว
         </label>
 
-        <div className="flex items-center gap-1.5 text-xs text-gray-500">
+        <div className="flex items-center gap-1.5 text-xs text-white/60">
           <span>แสดง</span>
           <select
             value={pageSize}
@@ -161,7 +161,7 @@ export default function Home() {
           </select>
         </div>
 
-        <span className="ml-auto flex items-center gap-2 text-xs text-gray-400">
+        <span className="ml-auto flex items-center gap-2 text-xs text-white/40">
           {loading ? '⏳ กำลังโหลด...' : `${filtered.length} ตำแหน่ง`}
           {fromApi && !loading && <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">🗄️ DB</span>}
           {error && <span className="text-amber-500 text-[10px]" title={error}>⚠️ Offline</span>}
@@ -171,12 +171,12 @@ export default function Home() {
       {/* Job grid */}
       <div ref={jobListRef} />
       {loading ? (
-        <div className="text-center py-20 text-gray-400">
+        <div className="text-center py-20 text-white/40">
           <div className="text-4xl mb-3 animate-pulse">🔍</div>
           <p>กำลังโหลดข้อมูลจากฐานข้อมูล...</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
+        <div className="text-center py-16 text-white/40">
           <div className="text-5xl mb-3">🔍</div>
           <p className="text-lg">ไม่พบตำแหน่งที่ตรงกับเงื่อนไข</p>
           <button
@@ -208,7 +208,7 @@ export default function Home() {
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-3 py-1.5 rounded-lg text-sm border border-white/10 glass-panel text-white/70 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 ← ก่อนหน้า
               </button>
@@ -222,7 +222,7 @@ export default function Home() {
                 }, [])
                 .map((item, idx) =>
                   item === '…' ? (
-                    <span key={`ellipsis-${idx}`} className="px-2 text-gray-400 text-sm">…</span>
+                    <span key={`ellipsis-${idx}`} className="px-2 text-white/40 text-sm">…</span>
                   ) : (
                     <button
                       key={item}
@@ -241,12 +241,12 @@ export default function Home() {
               <button
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-3 py-1.5 rounded-lg text-sm border border-white/10 glass-panel text-white/70 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 ถัดไป →
               </button>
 
-              <span className="text-xs text-gray-400 ml-2">
+              <span className="text-xs text-white/40 ml-2">
                 หน้า {page}/{totalPages} ({filtered.length} รายการ)
               </span>
             </div>

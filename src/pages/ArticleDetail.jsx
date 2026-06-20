@@ -12,7 +12,7 @@ function renderBlock(block, idx) {
       )
     case 'p':
       return (
-        <p key={idx} className="text-gray-700 leading-relaxed mb-4">
+        <p key={idx} className="text-white/80 leading-relaxed mb-4">
           {block.text}
         </p>
       )
@@ -20,7 +20,7 @@ function renderBlock(block, idx) {
       return (
         <ul key={idx} className="list-disc pl-6 mb-4 space-y-1.5">
           {block.items.map((item, i) => (
-            <li key={i} className="text-gray-700 leading-relaxed">
+            <li key={i} className="text-white/80 leading-relaxed">
               {item}
             </li>
           ))}
@@ -38,7 +38,7 @@ export default function ArticleDetail() {
   if (!article) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <p className="text-gray-400 text-lg mb-4">ไม่พบบทความที่คุณค้นหา</p>
+        <p className="text-white/40 text-lg mb-4">ไม่พบบทความที่คุณค้นหา</p>
         <Link to="/articles" className="text-thai-blue underline text-sm">
           ดูบทความทั้งหมด
         </Link>
@@ -60,10 +60,10 @@ export default function ArticleDetail() {
           <span className="bg-thai-blue/10 text-thai-blue text-xs font-semibold px-2 py-0.5 rounded-full">
             {article.category}
           </span>
-          <span className="text-gray-400 text-xs">{article.readMinutes} นาทีในการอ่าน</span>
+          <span className="text-white/40 text-xs">{article.readMinutes} นาทีในการอ่าน</span>
         </div>
-        <h1 className="text-2xl font-bold text-gray-800 mb-3 leading-snug">{article.title}</h1>
-        <p className="text-gray-500 text-sm mb-8 border-b pb-6">{article.summary}</p>
+        <h1 className="text-2xl font-bold text-white/90 mb-3 leading-snug">{article.title}</h1>
+        <p className="text-white/60 text-sm mb-8 border-b pb-6">{article.summary}</p>
         <article className="prose-sm">
           {article.content.map((block, idx) => renderBlock(block, idx))}
         </article>
