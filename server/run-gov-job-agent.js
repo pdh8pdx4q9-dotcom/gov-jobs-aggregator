@@ -35,7 +35,7 @@ async function main({ argv = process.argv, env = process.env } = {}) {
     port: Number(env.DB_PORT) || 5432,
     database: env.DB_NAME || 'gov_jobs',
     user: env.DB_USER || 'postgres',
-    password: env.DB_PASS || '1234',
+    password: env.DB_PASS,
   })
 
   try {
