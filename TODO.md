@@ -537,4 +537,30 @@ No backlog items were incorrectly checked off — all `[ ]` items spot-checked a
 - [ ] **`VITE_API_URL` is hardcoded to `http://localhost:4000` in the GitHub Pages deploy build.** `src/hooks/useJobs.js:4` and `src/hooks/useJob.js:4` use `import.meta.env.VITE_API_URL || 'http://localhost:4000'`; `.github/workflows/deploy.yml` only sets `VITE_BASE_URL: /gov-jobs-aggregator/` (line 29) and never sets `VITE_API_URL`. So every GitHub Pages production build bakes in `localhost:4000` as the API base — the `useJobs` hook will always fall back to offline mock data for all public visitors. The real API URL must be added as a GitHub Actions secret and injected as `VITE_API_URL: ${{ secrets.VITE_API_URL }}` in the deploy workflow env block alongside `VITE_BASE_URL`.
 - [ ] **`SELECT * FROM jobs` in `server/index.js:98` returns `raw_payload JSONB` to every public client on every search.** `server/schema.sql:42` confirms `raw_payload JSONB` is stored per row by the crawler; the `/api/jobs` list endpoint (`server/index.js:98`) and the detail endpoint (`server/index.js:150`) both use `SELECT *` with no column projection. `raw_payload` holds the full raw API/HTML response from the source — it is internal crawler bookkeeping, not UI data — but it is currently serialized into every public JSON response, bloating payload size and leaking raw source data. Replace `SELECT *` with an explicit column list that omits `raw_payload`, `content_hash`, `source_record_id`, and other crawler-internal columns not consumed by the frontend.
 - [ ] **`vercel.json` routes all paths to `index.html` but sets no API proxy rules — the backend Express server at `server/index.js` is not wired into Vercel at all.** `vercel.json` contains only `buildCommand`, `outputDirectory`, `framework`, and a catch-all `/(.*) → /index.html` rewrite; there is no `functions` directory, no `api/` serverless entry, and no proxy to an external backend URL. A Vercel deploy of this repo would serve the static frontend but `/api/jobs` calls (hardcoded to `localhost:4000` per the finding above) would 404. Either add a `VITE_API_URL` env var pointing to a separately-hosted backend, or add a `vercel.json` proxy rule (`{ "source": "/api/(.*)", "destination": "https://<backend-host>/api/$1" }`) so the frontend and API are on the same Vercel domain.
+
+## 🔍 Production Review — 2026-07-06
+
+> Unattended scheduled run. `git log` tops out at `6074712` (docs-only). No source code changes since `a14b553` (2026-06-25 DB_PASS fix). All items from the 2026-07-03 review confirmed still open by re-grep/direct read this session.
+
+### ✅ Re-verification — nothing new to check off
+
+Re-confirmed still open (not assuming):
+
+- `server/index.js:26` `app.use(cors())` — no allow-list. Still open.
+- `grep -rn "rate-limit\|rateLimit" server/*.js server/package.json` — no matches. Still open.
+- `grep -rn "notify" server/*.js` — no matches; `/notify` form still collects nothing. Still open.
+- `server/index.js:98` `SELECT * FROM jobs ... ORDER BY ${orderBy}` — no `LIMIT`/`OFFSET`, `raw_payload` still returned in every public response. Still open.
+- `grep -n "sitemap" .github/workflows/deploy.yml` — not wired. Still open.
+- `pool.on('error', ...)` — absent from both `server/index.js` and `server/govJobIntelligence.js`. Still open.
+- `helmet` — absent from `server/package.json`. Still open.
+- DB startup validation (`DB_HOST`/`DB_NAME`/`DB_USER` env checks at boot) — absent. Still open.
+- Backend deploy automation (Express + crawler) — absent from `.github/workflows/`. Still open.
+- `VITE_API_URL` — not injected in `deploy.yml` (only `VITE_BASE_URL` at line 29 is set); every GitHub Pages build bakes in `localhost:4000`. Still open.
+- `vercel.json` — no API proxy rules for backend. Still open.
+
+No items qualify to be newly checked off this round.
+
+### ⏭️ Priority reminder
+
+Three items from the 2026-07-03 review block all production traffic from reaching the real API: (1) inject `VITE_API_URL` as a GitHub Actions secret in `deploy.yml`, (2) replace `SELECT *` in `server/index.js:98` with an explicit column list omitting `raw_payload`, (3) add an API proxy rule to `vercel.json` pointing to the separately-hosted backend. All three are small, self-contained file edits — none require new dependencies.
 - [ ] **No `page`/`limit` query params on `GET /api/jobs` means the frontend 3-second timeout (`AbortSignal.timeout(3000)` in `src/hooks/useJobs.js:24`) will start silently cutting off responses as the job table grows.** The frontend currently falls back to offline mock data on any timeout — not a visible error. Adding `?page=1&limit=50` (or similar) to `server/index.js:98` with a corresponding `OFFSET` clause would keep response size bounded and make the 3-second window safe long-term, and is a prerequisite before `VITE_API_URL` is fixed and real traffic hits the API.
