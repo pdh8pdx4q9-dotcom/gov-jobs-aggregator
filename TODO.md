@@ -592,3 +592,10 @@ All open items from 2026-07-06 remain unaddressed:
 ### ⏭️ Priority for next commit
 
 Pagination (`page`/`limit` on `GET /api/jobs`) and CORS allowlist are both one-function changes that must land before any production traffic, since unbounded `SELECT *` and open CORS are the two highest-risk items in the current codebase. Both can land in the same commit.
+
+## 🎯 Feature Backlog — 2026-07-07 (New Ideas)
+
+- [ ] **Job application tracker** — เพิ่มปุ่ม "บันทึกเพื่อสมัคร" บนหน้า JobDetail ที่เก็บสถานะ `(จะสมัคร / สมัครแล้ว / รอผล / ผ่าน / ไม่ผ่าน)` ลง localStorage พร้อม deadline reminder เพื่อให้ user ติดตาม pipeline การสมัครงานได้โดยไม่ต้องมี account/backend
+- [ ] **RSS feed per job category** — เพิ่ม `GET /api/jobs/rss?category=ก.พ.` ที่คืน Atom feed ของงานในหมวดนั้น ให้ user subscribe ผ่าน RSS reader ได้โดยตรงโดยไม่ต้องรอ email alert backend
+- [ ] **Salary range filter** — เพิ่ม `?minSalary=&maxSalary=` query param บน `GET /api/jobs` และ UI slider บนหน้า Home เพราะ `salary` field มีอยู่ใน schema แล้ว แค่ยังไม่ได้เปิดเป็น filter
+- [ ] **ตรวจสอบสถานะคุณสมบัติผู้สมัคร** — เพิ่มแบบฟอร์มสั้น (วุฒิการศึกษา, อายุ, สัญชาติ) บนหน้า Home ที่ filter งานตาม `requirements` ที่มีอยู่ใน schema ออกมาเฉพาะงานที่ user คุณสมบัติครบ เพิ่ม conversion สำหรับ job-seeker จริง
