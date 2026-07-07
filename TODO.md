@@ -599,3 +599,11 @@ Pagination (`page`/`limit` on `GET /api/jobs`) and CORS allowlist are both one-f
 - [ ] **RSS feed per job category** — เพิ่ม `GET /api/jobs/rss?category=ก.พ.` ที่คืน Atom feed ของงานในหมวดนั้น ให้ user subscribe ผ่าน RSS reader ได้โดยตรงโดยไม่ต้องรอ email alert backend
 - [ ] **Salary range filter** — เพิ่ม `?minSalary=&maxSalary=` query param บน `GET /api/jobs` และ UI slider บนหน้า Home เพราะ `salary` field มีอยู่ใน schema แล้ว แค่ยังไม่ได้เปิดเป็น filter
 - [ ] **ตรวจสอบสถานะคุณสมบัติผู้สมัคร** — เพิ่มแบบฟอร์มสั้น (วุฒิการศึกษา, อายุ, สัญชาติ) บนหน้า Home ที่ filter งานตาม `requirements` ที่มีอยู่ใน schema ออกมาเฉพาะงานที่ user คุณสมบัติครบ เพิ่ม conversion สำหรับ job-seeker จริง
+
+## 🔒 Production Security & Deployment — 2026-07-07 (Run 2)
+
+- [ ] **ล็อก CORS allowlist** — เปลี่ยน `app.use(cors())` ใน `server/index.js:26` เป็น `app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:5173' }))` เพราะ open CORS ที่ออก admin JWT คือ security หลุมที่ critical ที่สุดในโค้ดตอนนี้ — one-line change ก่อน production traffic
+- [ ] **เพิ่ม helmet.js** — `npm install helmet` + `app.use(helmet())` ใน `server/index.js` ก่อน routes ทั้งหมด เพื่อเปิด HTTP security headers (CSP, HSTS, X-Frame-Options) แบบ zero-config — production standard สำหรับ Express app ที่ expose public URL
+- [ ] **Rate limiting บน admin login** — `npm install express-rate-limit` + `limiter = rateLimit({ windowMs: 15*60*1000, max: 10 })` ใส่บน `POST /admin/login` route เพราะ admin password ปัจจุบัน brute-force ได้ไม่จำกัด
+- [ ] **เพิ่ม `pool.on('error')` handler** — เพิ่ม `pool.on('error', (err) => console.error('pg pool error', err))` ใน `server/index.js` และ `server/govJobIntelligence.js` เพื่อ prevent unhandled rejection crash เมื่อ PostgreSQL connection drop ระหว่าง production traffic
+- [ ] **เพิ่ม `public/robots.txt` และ `public/sitemap.xml`** — `robots.txt` ยังไม่มีเลย (confirmed via `ls public/`) เพิ่ม Disallow: /admin, Allow: / และ sitemap พร้อม job-detail URLs ที่ map จาก `jobs.slug` — นี่คือ SEO lever หลักของ jobs aggregator
