@@ -564,3 +564,31 @@ No items qualify to be newly checked off this round.
 
 Three items from the 2026-07-03 review block all production traffic from reaching the real API: (1) inject `VITE_API_URL` as a GitHub Actions secret in `deploy.yml`, (2) replace `SELECT *` in `server/index.js:98` with an explicit column list omitting `raw_payload`, (3) add an API proxy rule to `vercel.json` pointing to the separately-hosted backend. All three are small, self-contained file edits — none require new dependencies.
 - [ ] **No `page`/`limit` query params on `GET /api/jobs` means the frontend 3-second timeout (`AbortSignal.timeout(3000)` in `src/hooks/useJobs.js:24`) will start silently cutting off responses as the job table grows.** The frontend currently falls back to offline mock data on any timeout — not a visible error. Adding `?page=1&limit=50` (or similar) to `server/index.js:98` with a corresponding `OFFSET` clause would keep response size bounded and make the 3-second window safe long-term, and is a prerequisite before `VITE_API_URL` is fixed and real traffic hits the API.
+
+## 🔍 Production Review — 2026-07-07
+
+> Unattended scheduled run. `git log` tops at `1cc2890` (docs-only 2026-07-06). Last source commit remains `a14b553` (2026-06-25, remove hardcoded DB password fallback). No source code changes. All items from the 2026-07-06 review confirmed still open.
+
+### ✅ Re-verification — nothing new to check off
+
+All open items from 2026-07-06 remain unaddressed:
+
+- **`app.use(cors())` no allowlist** — `server/index.js:26`: any origin accepted. Still open.
+- **No rate limiting on `/api/admin/login`** — no express-rate-limit import anywhere in server/. Still open.
+- **No pagination on `GET /api/jobs`** — `SELECT * FROM jobs` with no LIMIT/OFFSET; `AbortSignal.timeout(3000)` in `src/hooks/useJobs.js:24` will silently cut off as table grows. Still open.
+- **No `helmet` middleware** — confirmed no helmet in server/. Still open.
+- **`pool.on('error')` missing** — unhandled idle-client errors crash process. Still open.
+- **`VITE_API_URL` baked as `localhost:4000`** in build — `deploy.yml` does not inject the variable. Still open.
+- **No CI gate** — `deploy.yml` deploys without running lint or tests. Still open.
+- **`/notify` form collects nothing** — no backend route, form data discarded. Still open.
+
+### 🆕 New findings this round
+
+- [ ] **No `GET /api/jobs/count` endpoint** — the frontend has no way to display "Showing X of Y jobs" without fetching all rows. Adding a cheap `SELECT COUNT(*) FROM jobs` endpoint unlocks total-count display and meaningful pagination UI without changing the existing jobs route.
+- [ ] **No search/filter by agency, salary range, or job type** — `GET /api/jobs` returns all rows with no `WHERE` clause. A `?agency=&minSalary=&type=` query param set on the existing route (server-side filtering before sending) would cover the most common user queries without a full-text search engine.
+- [ ] **No job detail route / deep-link support** — the UI is a single-page list; there is no `/jobs/:id` route in either the Express server or the React router. Without it, users cannot share a specific job posting by URL, and Google cannot index individual jobs (critical for SEO on a government jobs board).
+- [ ] **No `robots.txt` or `sitemap.xml` in `public/`** — confirmed absent via `ls public/`. A sitemap with job-detail deep-links (once that route exists) is the primary SEO lever for a jobs aggregator.
+
+### ⏭️ Priority for next commit
+
+Pagination (`page`/`limit` on `GET /api/jobs`) and CORS allowlist are both one-function changes that must land before any production traffic, since unbounded `SELECT *` and open CORS are the two highest-risk items in the current codebase. Both can land in the same commit.
