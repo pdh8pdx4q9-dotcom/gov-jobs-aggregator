@@ -1,19 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- Thai blue background circle -->
-  <circle cx="32" cy="32" r="32" fill="#003f87"/>
-  <!-- Roof peak -->
-  <polygon points="32,8 52,22 12,22" fill="#f5a623"/>
-  <!-- Roof tier 2 -->
-  <polygon points="32,15 48,26 16,26" fill="#f7c45e" opacity="0.7"/>
-  <!-- Main building body -->
-  <rect x="18" y="22" width="28" height="22" rx="1" fill="#ffffff"/>
-  <!-- Door -->
-  <rect x="27" y="32" width="10" height="12" rx="2" fill="#003f87"/>
-  <!-- Left pillar -->
-  <rect x="19" y="23" width="5" height="20" rx="1" fill="#e8eef7"/>
-  <!-- Right pillar -->
-  <rect x="40" y="23" width="5" height="20" rx="1" fill="#e8eef7"/>
-  <!-- Base/steps -->
-  <rect x="14" y="44" width="36" height="4" rx="1" fill="#f5a623"/>
-  <rect x="16" y="48" width="32" height="3" rx="1" fill="#f7c45e"/>
+  <defs>
+    <linearGradient id="shieldBg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b3b7c"/>
+      <stop offset="100%" stop-color="#001f4d"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="16" y1="10" x2="48" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffe082"/>
+      <stop offset="50%" stop-color="#f5a623"/>
+      <stop offset="100%" stop-color="#c88712"/>
+    </linearGradient>
+  </defs>
+  <!-- Royal Civic Shield -->
+  <path
+    d="M32 4L54 12.5V29.5C54 44.2 44.6 55.3 32 60C19.4 55.3 10 44.2 10 29.5V12.5L32 4Z"
+    fill="url(#shieldBg)"
+    stroke="url(#goldGrad)"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <!-- Minimalist Thai Spire / Lotus Crest -->
+  <path
+    d="M32 13L36.5 21.5L43 19.5L39.5 27.5H24.5L21 19.5L27.5 21.5L32 13Z"
+    fill="url(#goldGrad)"
+  />
+  <!-- Pillars / Base Line -->
+  <rect x="22" y="30.5" width="20" height="2.6" rx="1.3" fill="#ffffff" fill-opacity="0.9"/>
+  <!-- Verified Checkmark Emblem -->
+  <path
+    d="M23.5 41.5L29.2 47L41.5 35.5"
+    stroke="url(#goldGrad)"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 </svg>

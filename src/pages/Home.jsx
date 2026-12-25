@@ -1,10 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJobs } from '../hooks/useJobs'
 import JobCard from '../components/JobCard'
 import PublicAd from '../components/PublicAd'
+import SEOHead from '../components/SEOHead'
+import BrandLogo from '../components/BrandLogo'
+import { SEO_FAQS } from '../utils/seo'
 
 const SORT_OPTIONS = [
   { id: 'deadline', label: 'หมดเขตใกล้สุด' },
@@ -14,10 +17,21 @@ const SORT_OPTIONS = [
 
 const PAGE_SIZES = [10, 20, 50, 100]
 
+const TRENDING_SEO_TAGS = [
+  { label: 'พนักงานราชการ', q: 'พนักงานราชการ' },
+  { label: 'นักวิชาการ', q: 'นักวิชาการ' },
+  { label: 'เจ้าพนักงาน', q: 'เจ้าพนักงาน' },
+  { label: 'วิศวกร / ช่าง', q: 'วิศวกร' },
+  { label: 'พยาบาล / สาธารณสุข', cat: 'hospital' },
+  { label: 'สอบตำรวจ / ทหาร', cat: 'police' },
+  { label: 'ท้องถิ่น / อบต. / เทศบาล', cat: 'local' },
+]
+
 export default function Home() {
   const { isFav, toggle } = useFavorites()
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
+  const [category, setCategory] = useState(() => searchParams.get('category') || 'all')
   const [region, setRegion] = useState('all')
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
@@ -43,106 +57,124 @@ export default function Home() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
   const latestUpdateLabel = formatThaiDate(stats.latestUpdate)
-  const latestUpdateSourceLabel = getLatestUpdateSourceLabel(stats.latestUpdateSource, fromApi)
+  const addedTodayCount = Number(stats.addedToday ?? 0)
 
   useEffect(() => { setPage(1) }, [search, category, region, sort, showClosed, includeArchived, pageSize])
+
+  // Sync deep-link URL query parameters for shareable & crawlable SEO filters
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (search.trim()) next.set('q', search.trim())
+    if (category && category !== 'all') next.set('category', category)
+    setSearchParams(next, { replace: true })
+  }, [search, category, setSearchParams])
 
   const scrollToSearch = () => searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   const scrollToJobs = () => jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 page-in">
-      {/* Hero */}
-      <div className="relative text-center mb-4 bg-gradient-to-br from-[#00316e] via-[#004a9f] to-[#1363c6] rounded-2xl py-8 px-6 overflow-hidden shadow-premium border border-blue-900/30">
-        <div className="absolute -top-6 -left-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-8 -right-8 w-40 h-40 bg-[#f5a623]/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-2 right-10 w-16 h-16 bg-white/5 rounded-full blur-xl pointer-events-none" />
+    <div className="max-w-6xl mx-auto px-3.5 sm:px-4 py-3.5 sm:py-6 page-in">
+      <SEOHead pathname="/" jobs={filtered.slice(0, 12)} />
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-blue-100 text-[11px] font-medium mb-3 relative z-10">
-          🛡️ หางานราชการ.com · คัดกรองเฉพาะประกาศจากเว็บไซต์หน่วยงานภาครัฐโดยตรง
+      {/* Compact Mobile-Friendly Hero Banner */}
+      <div className="relative text-center mb-3 bg-gradient-to-br from-[#002b60] via-[#004699] to-[#1261c4] rounded-2xl py-3.5 px-3.5 sm:py-6 sm:px-6 overflow-hidden shadow-premium border border-blue-900/30">
+        <div className="absolute -top-6 -left-6 w-28 h-28 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-8 -right-8 w-36 h-36 bg-[#f5a623]/20 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="flex items-center justify-center gap-2 relative z-10 mb-1">
+          <BrandLogo className="w-6 h-6 sm:w-8 sm:h-8" />
+          <h1 className="text-lg sm:text-3xl font-extrabold text-white tracking-tight">
+            รวมงานราชการไทย
+          </h1>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 relative z-10">
-          🏛️ รวมงานราชการไทย
-        </h1>
         <button
           onClick={scrollToSearch}
-          className="text-blue-100 text-sm relative z-10 hover:text-white transition-colors underline-offset-2 hover:underline cursor-pointer"
+          className="text-blue-100 text-[11px] sm:text-sm relative z-10 hover:text-white transition-colors underline-offset-2 hover:underline cursor-pointer line-clamp-1"
         >
-          ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ พร้อมลิงก์และเอกสารต้นสังกัด
+          ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ ท้องถิ่น และเช็คประกาศผลสอบทั่วประเทศ
         </button>
-        <div className="flex justify-center flex-wrap gap-3 mt-4 relative z-10">
+
+        {/* Stats Pills: Open Jobs + Today's New Updates + Total Positions + Latest Date (no DB ingest / no รวม xxx ตำแหน่ง) */}
+        <div className="flex justify-center flex-wrap gap-1.5 sm:gap-2.5 mt-2.5 sm:mt-3.5 relative z-10">
           <button
             onClick={() => { setShowClosed(false); setIncludeArchived(false); setCategory('all'); setRegion('all'); scrollToJobs() }}
-            className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/25 hover:scale-105 transition-all cursor-pointer"
+            className="flex items-center gap-1 bg-white/15 text-white text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/25 transition-all cursor-pointer font-medium"
           >
             🟢 {stats.openJobs.toLocaleString()} ตำแหน่งเปิดรับ
           </button>
+
           <button
-            onClick={() => { setShowClosed(true); setCategory('all'); setRegion('all'); scrollToJobs() }}
-            className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/25 hover:scale-105 transition-all cursor-pointer"
+            onClick={() => { setSort('newest'); setShowClosed(false); scrollToJobs() }}
+            className="flex items-center gap-1 bg-emerald-400/25 text-emerald-50 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-emerald-300/35 hover:bg-emerald-400/35 transition-all cursor-pointer font-semibold"
           >
-            📋 รวม {stats.totalJobs.toLocaleString()} ตำแหน่ง
+            ✨ วันนี้อัปเดตใหม่ {addedTodayCount.toLocaleString()} ตำแหน่ง
           </button>
+
           <button
             onClick={() => { setSort('positions'); setShowClosed(false); scrollToJobs() }}
-            className="flex items-center gap-1 bg-[#f5a623]/30 text-yellow-100 text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-yellow-400/30 hover:bg-[#f5a623]/50 hover:scale-105 transition-all cursor-pointer"
+            className="flex items-center gap-1 bg-[#f5a623]/30 text-yellow-100 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-yellow-400/30 hover:bg-[#f5a623]/45 transition-all cursor-pointer font-medium"
           >
             👥 {stats.totalPositions.toLocaleString()} อัตราว่าง
           </button>
-          <span className="flex items-center gap-1 bg-white/15 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-white/20" title={latestUpdateSourceLabel.title}>
+
+          <span className="flex items-center gap-1 bg-white/15 text-white text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-white/20">
             📅 อัปเดตล่าสุด {latestUpdateLabel}
-            <span className={`ml-1 text-[9px] px-1 rounded ${latestUpdateSourceLabel.className}`}>
-              {latestUpdateSourceLabel.badge}
-            </span>
-          </span>
-          <span
-            className="flex items-center gap-1 bg-emerald-400/20 text-emerald-100 text-xs px-3 py-1.5 rounded-full backdrop-blur-sm border border-emerald-300/30"
-            title="ระบบดึงข้อมูลจากเว็บไซต์ทางการของหน่วยงานราชการโดยตรงทุกเช้า เวลา 07:00 น."
-          >
-            ⏰ อัปเดตทุกเช้า 07:00 น.
           </span>
         </div>
+
+        {/* Small subtle trust caption inside banner (#4) */}
+        <p className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] text-blue-100/85 relative z-10 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+          <span>✓ แหล่งข้อมูลราชการแท้ (.go.th / .or.th)</span>
+          <span className="opacity-50">·</span>
+          <span>อัปเดตทุกเช้า 07:00 น.</span>
+          <span className="opacity-50">·</span>
+          <Link to="/results" className="text-amber-200 hover:text-white font-semibold underline underline-offset-2">
+            📋 ติดตามประกาศผลสอบ →
+          </Link>
+        </p>
       </div>
 
-      {/* Official Trust & Contact Strip */}
-      <div className="mb-5 rounded-xl bg-white border border-blue-100 shadow-xs px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="flex items-center gap-1 font-medium text-slate-800">
-            <span className="text-emerald-600">✓</span> แหล่งข้อมูลราชการแท้ (.go.th / .or.th)
-          </span>
-          <span className="hidden sm:inline text-slate-300">|</span>
-          <span>ไม่เก็บค่าธรรมเนียมสมัครสอบ · เชื่อมตรงสู่เว็บต้นสังกัด</span>
-        </div>
-        <Link
-          to="/contact"
-          className="font-semibold text-thai-blue hover:underline inline-flex items-center gap-1"
-        >
-          📞 ติดต่อเรา / แจ้งประกาศสอบ →
-        </Link>
-      </div>
-
-      {/* Ad Banner — home_top */}
+      {/* Slim Ad Banner — home_top (compact on mobile so it never blocks view) */}
       <PublicAd placement="home_top" />
 
-      {/* Search */}
-      <div className="mb-4" ref={searchRef}>
+      {/* Search + High-CTR Trending SEO Quick Filters */}
+      <div className="mb-3" ref={searchRef}>
         <input
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="🔍 ค้นหาตำแหน่ง หน่วยงาน หรือกระทรวง..."
-          className="input-field text-base"
+          placeholder="🔍 ค้นหาตำแหน่ง หน่วยงาน วุฒิการศึกษา หรือจังหวัด..."
+          className="input-field text-sm sm:text-base"
         />
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 pb-0.5">
+          <span className="text-[11px] text-slate-400 font-medium shrink-0">ยอดฮิต:</span>
+          {TRENDING_SEO_TAGS.map(tag => (
+            <button
+              key={tag.label}
+              type="button"
+              onClick={() => {
+                if (tag.q) {
+                  setSearch(prev => (prev === tag.q ? '' : tag.q))
+                } else if (tag.cat) {
+                  setCategory(prev => (prev === tag.cat ? 'all' : tag.cat))
+                }
+              }}
+              className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-thai-blue border border-slate-200/80 whitespace-nowrap transition-colors cursor-pointer shrink-0"
+            >
+              {tag.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Category pills */}
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-3.5">
         {CATEGORIES.map(cat => (
           <button
             key={cat.id}
             onClick={() => setCategory(cat.id)}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
               category === cat.id
                 ? 'bg-thai-blue text-white'
                 : 'bg-white border border-gray-200 text-gray-600 hover:border-thai-blue hover:text-thai-blue'
@@ -155,7 +187,7 @@ export default function Home() {
       </div>
 
       {/* Filters row */}
-      <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-gray-200">
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mb-5 pb-3.5 border-b border-gray-200">
         <select
           value={region}
           onChange={e => setRegion(e.target.value)}
@@ -183,12 +215,12 @@ export default function Home() {
             onChange={e => setShowClosed(e.target.checked)}
             className="rounded"
           />
-          แสดงที่ปิดรับแล้ว
+          แสดงที่ปิดรับแล้ว / รอผลสอบ
         </label>
 
         <label
           className="flex items-center gap-1.5 text-xs text-gray-700 font-medium cursor-pointer"
-          title="ค้นหารวมประกาศที่หมดเขตเกิน 3 เดือนซึ่งถูกย้ายไปเก็บใน Temp Archive Database"
+          title="ค้นหารวมประกาศที่หมดเขตเกิน 1 ปีซึ่งถูกย้ายไปเก็บในคลังงานเก่า (Temp Archive Database)"
         >
           <input
             type="checkbox"
@@ -196,7 +228,7 @@ export default function Home() {
             onChange={e => setIncludeArchived(e.target.checked)}
             className="rounded"
           />
-          📦 ค้นหาคลังงานเก่า (&gt;3 เดือน{stats.archivedJobs ? `: ${stats.archivedJobs}` : ''})
+          📦 ค้นหาคลังงานเก่า (&gt;1 ปี{stats.archivedJobs ? `: ${stats.archivedJobs}` : ''})
         </label>
 
         <div className="flex items-center gap-1.5 text-xs text-gray-600">
@@ -214,8 +246,7 @@ export default function Home() {
 
         <span className="ml-auto flex items-center gap-2 text-xs text-gray-600 font-medium">
           {loading ? '⏳ กำลังโหลด...' : `${filtered.length} ตำแหน่ง`}
-          {fromApi && !loading && <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-medium">🗄️ DB</span>}
-          {error && <span className="text-amber-600 text-[10px]" title={error}>⚠️ Offline</span>}
+          {!fromApi && error && <span className="text-amber-600 text-[10px]" title={error}>⚠️ Offline</span>}
         </span>
       </div>
 
@@ -224,7 +255,7 @@ export default function Home() {
       {archivedMatchCount > 0 && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-2.5 text-xs text-slate-700 flex items-center justify-between gap-2">
           <span>
-            📦 รวมผลค้นหาจาก <strong>คลังงานเก่า (หมดเขตเกิน 3 เดือน ใน Temp Database)</strong> จำนวน {archivedMatchCount.toLocaleString()} รายการ
+            📦 รวมผลค้นหาจาก <strong>คลังงานเก่า (หมดเขตเกิน 1 ปี ใน Temp Database)</strong> จำนวน {archivedMatchCount.toLocaleString()} รายการ
           </span>
           {includeArchived && !search.trim() && (
             <button
@@ -240,7 +271,7 @@ export default function Home() {
       {loading ? (
         <div className="text-center py-20 text-gray-500">
           <div className="text-4xl mb-3 animate-pulse">🔍</div>
-          <p>กำลังโหลดข้อมูลจากฐานข้อมูล...</p>
+          <p>กำลังโหลดข้อมูลประกาศรับสมัครงานราชการ...</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-600">
@@ -256,7 +287,7 @@ export default function Home() {
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paginated.map(job => (
+            {paginated.slice(0, 6).map(job => (
               <JobCard
                 key={job.id}
                 job={job}
@@ -266,12 +297,28 @@ export default function Home() {
             ))}
           </div>
 
-          {/* Ad Banner — home_middle */}
-          <PublicAd placement="home_middle" className="mt-6 mb-2" />
+          {/* Native Slim In-Feed Ad Slot — home_middle */}
+          {paginated.length > 6 && (
+            <>
+              <div className="my-3.5">
+                <PublicAd placement="home_middle" className="mb-0" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {paginated.slice(6).map(job => (
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    isFav={isFav(job.id)}
+                    onToggleFav={toggle}
+                  />
+                ))}
+              </div>
+            </>
+          )}
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-2 flex-wrap">
+            <div className="flex items-center justify-center gap-2 mt-8 flex-wrap">
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
@@ -281,23 +328,23 @@ export default function Home() {
               </button>
 
               {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 2)
-                .reduce((acc, p, idx, arr) => {
-                  if (idx > 0 && p - arr[idx - 1] > 1) acc.push('…')
-                  acc.push(p)
+                .filter(n => n === 1 || n === totalPages || Math.abs(n - page) <= 2)
+                .reduce((acc, n, idx, arr) => {
+                  if (idx > 0 && n - arr[idx - 1] > 1) acc.push('...')
+                  acc.push(n)
                   return acc
                 }, [])
                 .map((item, idx) =>
-                  item === '…' ? (
+                  item === '...' ? (
                     <span key={`ellipsis-${idx}`} className="px-2 text-gray-400 text-sm">…</span>
                   ) : (
                     <button
                       key={item}
                       onClick={() => setPage(item)}
-                      className={`min-w-[36px] px-3 py-1.5 rounded-lg text-sm border transition-colors ${
-                        item === page
-                          ? 'bg-thai-blue text-white border-thai-blue'
-                          : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                      className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
+                        page === item
+                          ? 'bg-thai-blue text-white'
+                          : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
                       }`}
                     >
                       {item}
@@ -320,6 +367,79 @@ export default function Home() {
           )}
         </>
       )}
+
+      {/* Advanced On-Page SEO Hub: Crawl Links, Exam Result Hub & Structured FAQ */}
+      <section aria-label="คำถามที่พบบ่อยและหมวดหมู่หางานราชการยอดนิยม" className="mt-10 pt-8 border-t border-slate-200/80 space-y-6">
+        <div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            🔎 หมวดหมู่หางานราชการ สนามสอบยอดนิยม และประกาศผลสอบล่าสุด
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+            ศูนย์รวมประกาศรับสมัครงานราชการล่าสุด พนักงานราชการ ลูกจ้างชั่วคราว รัฐวิสาหกิจ ท้องถิ่น (อบจ. เทศบาล อบต.) สถาบันการศึกษา โรงพยาบาลสังกัดกระทรวงสาธารณสุข สอบตำรวจ และศาลยุติธรรม พร้อมระบบติดตามรายชื่อผู้มีสิทธิ์สอบและประกาศผลสอบย้อนหลัง 1 ปีเต็ม
+          </p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {[
+              { label: 'สอบราชการส่วนกลาง (ก.พ.)', cat: 'central' },
+              { label: 'สอบท้องถิ่น / อบต. / เทศบาล', cat: 'local' },
+              { label: 'หางานรัฐวิสาหกิจ', cat: 'soe' },
+              { label: 'งานมหาวิทยาลัย / ครูผู้ช่วย', cat: 'edu' },
+              { label: 'งานโรงพยาบาล / กระทรวงสาธารณสุข', cat: 'hospital' },
+              { label: 'สอบตำรวจ / ทหาร', cat: 'police' },
+              { label: 'งานศาล / องค์กรอิสระ / อัยการ', cat: 'judge' },
+            ].map((tag) => (
+              <button
+                key={tag.cat}
+                type="button"
+                onClick={() => {
+                  setCategory(tag.cat)
+                  setShowClosed(false)
+                  scrollToJobs()
+                }}
+                className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-thai-blue hover:text-thai-blue transition-colors cursor-pointer"
+              >
+                {tag.label}
+              </button>
+            ))}
+            <Link
+              to="/results"
+              className="text-xs px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold hover:bg-emerald-100 transition-colors"
+            >
+              📋 เช็คประกาศผลสอบราชการ →
+            </Link>
+            <Link
+              to="/articles"
+              className="text-xs px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-thai-blue font-medium hover:bg-blue-100 transition-colors"
+            >
+              📚 เทคนิคเตรียมสอบราชการ →
+            </Link>
+            <Link
+              to="/sources"
+              className="text-xs px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-thai-blue font-medium hover:bg-blue-100 transition-colors"
+            >
+              🏛️ รวมเว็บหน่วยงานราชการต้นทาง →
+            </Link>
+          </div>
+        </div>
+
+        <div className="card bg-white/90 space-y-3">
+          <h2 className="text-base font-bold text-slate-900">
+            ❓ คำถามที่พบบ่อยเกี่ยวกับการสมัครสอบและเช็คผลสอบงานราชการ (FAQ)
+          </h2>
+          <div className="divide-y divide-slate-100">
+            {SEO_FAQS.map((faq) => (
+              <details key={faq.question} className="group py-2.5">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-800 hover:text-thai-blue">
+                  <span>{faq.question}</span>
+                  <span className="text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+                </summary>
+                <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                  {faq.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   )
 }
@@ -335,28 +455,4 @@ function formatThaiDate(value) {
     month: 'short',
     day: 'numeric',
   }).format(date)
-}
-
-function getLatestUpdateSourceLabel(source, fromApi) {
-  if (!fromApi) {
-    return {
-      badge: 'Offline',
-      title: 'ข้อมูลล่าสุดจากชุดข้อมูล Offline',
-      className: 'bg-white/20 text-blue-100',
-    }
-  }
-
-  if (source === 'ingest_run') {
-    return {
-      badge: '🗄️ DB ingest',
-      title: 'ข้อมูลล่าสุดจากรอบรันสคริปต์อัปเดตงานในฐานข้อมูล',
-      className: 'bg-green-400/30 text-green-100',
-    }
-  }
-
-  return {
-    badge: '🗄️ DB jobs',
-    title: 'ข้อมูลล่าสุดจากตารางงานในฐานข้อมูล',
-    className: 'bg-green-400/30 text-green-100',
-  }
 }

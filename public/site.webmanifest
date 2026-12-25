@@ -1,0 +1,19 @@
+{
+  "name": "หางานราชการ.com — ศูนย์รวมประกาศงานราชการไทย",
+  "short_name": "หางานราชการ",
+  "description": "ค้นหาตำแหน่งงานราชการ พนักงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศ จากเว็บไซต์หน่วยงานภาครัฐโดยตรง อัปเดตทุกเช้า 07:00 น.",
+  "lang": "th-TH",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#00316e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

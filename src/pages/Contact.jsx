@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import SEOHead from '../components/SEOHead'
 import { withBaseUrl } from '../utils/agencyLogos'
+import { openCookieSettingsModal } from '../services/visitorAnalytics'
 
 const CONTACT_EMAIL = 'siseof@gmail.com'
 const CONTACT_LINE = 'sinjugu'
@@ -50,6 +51,15 @@ export default function Contact() {
           <p className="text-sm text-gray-600 leading-relaxed">
             ติดต่อทีมงานเพื่อแจ้งประกาศรับสมัครงานราชการเพิ่มเติม แจ้งแก้ไขข้อมูล หรือติดต่อลงโฆษณาประชาสัมพันธ์
           </p>
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={openCookieSettingsModal}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-thai-blue bg-slate-100 hover:bg-blue-50 px-3 py-1.5 rounded-full border border-slate-200 transition-colors cursor-pointer"
+            >
+              🍪 ตั้งค่าคุกกี้และความเป็นส่วนตัว (PDPA)
+            </button>
+          </div>
         </div>
 
         {/* Primary Contact Cards */}
@@ -188,7 +198,7 @@ export default function Contact() {
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="text-emerald-600 font-bold mt-0.5">✓</span>
-                <span><strong>อัปเดตทุกเช้า 07:00 น.:</strong> ระบบอัตโนมัติตรวจสอบประกาศเปิดสอบใหม่และย้ายประกาศที่หมดเขตเกิน 3 เดือนเข้าคลังค้นหาเพื่อไม่ให้สับสน</span>
+                <span><strong>อัปเดตทุกเช้า 07:00 น.:</strong> ระบบอัตโนมัติตรวจสอบประกาศเปิดสอบใหม่ เก็บข้อมูลให้ติดตามผลสอบนาน 1 ปีเต็ม และย้ายประกาศที่หมดเขตเกิน 1 ปีเข้าคลังงานเก่าเพื่อไม่ให้สับสน</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="text-emerald-600 font-bold mt-0.5">✓</span>

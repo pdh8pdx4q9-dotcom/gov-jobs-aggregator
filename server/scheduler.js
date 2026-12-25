@@ -159,14 +159,15 @@ async function exportLiveJobsSnapshot(pool, archivePool, outFile = STATIC_SNAPSH
     pool.query(
       `SELECT *
        FROM jobs
-       WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '3 months')
+       WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '1 year')
        ORDER BY deadline ASC NULLS LAST, id DESC`,
     ),
     pool.query(`
       SELECT
-        COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '3 months'))::int AS total_jobs,
-        COALESCE(SUM(positions) FILTER (WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '3 months')), 0)::int AS total_positions,
-        COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs
+        COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '1 year'))::int AS total_jobs,
+        COALESCE(SUM(positions) FILTER (WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '1 year')), 0)::int AS total_positions,
+        COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
+        COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE OR COALESCE(posted, created_at::date) = CURRENT_DATE)::int AS added_today
       FROM jobs
     `),
   ])
@@ -195,6 +196,7 @@ async function exportLiveJobsSnapshot(pool, archivePool, outFile = STATIC_SNAPSH
       totalJobs: s.total_jobs,
       totalPositions: s.total_positions,
       openJobs: s.open_jobs,
+      addedToday: s.added_today || 0,
       archivedJobs: archivedCount,
       latestUpdate: new Date().toISOString().slice(0, 10),
       latestUpdateSource: 'ingest_run',

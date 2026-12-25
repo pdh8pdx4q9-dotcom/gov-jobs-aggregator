@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-route
 import Header from './components/Header'
 import Footer from './components/Footer'
 import SEOHead from './components/SEOHead'
+import CookieConsent from './components/CookieConsent'
 import Home from './pages/Home'
 import JobDetail from './pages/JobDetail'
 import Favorites from './pages/Favorites'
@@ -10,6 +11,7 @@ import Notify from './pages/Notify'
 import Articles from './pages/Articles'
 import ArticleDetail from './pages/ArticleDetail'
 import Contact from './pages/Contact'
+import ExamResults from './pages/ExamResults'
 import AdminAds from './pages/AdminAds'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminLogin from './pages/AdminLogin'
@@ -25,6 +27,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/job/:id" element={<JobDetail />} />
+            <Route path="/results" element={<ExamResults />} />
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/sources" element={<Sources />} />
             <Route path="/notify" element={<Notify />} />
@@ -38,6 +41,7 @@ export default function App() {
           </Routes>
         </main>
         <Footer />
+        <CookieConsent />
       </div>
     </BrowserRouter>
   )

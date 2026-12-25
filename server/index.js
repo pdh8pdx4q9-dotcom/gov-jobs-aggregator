@@ -16,6 +16,11 @@ const { createDailyMorningScheduler } = require('./scheduler')
 const { ensureMasterSourcesSchemaAndIndexes } = require('./masterSources')
 const { isOfficialThaiSourceUrl } = require('./govJobIntelligence')
 const {
+  ensureAnalyticsSchema,
+  getVisitorAnalyticsReport,
+  recordVisitorEvent,
+} = require('./visitorAnalytics')
+const {
   createArchivePool,
   ensureArchiveSchemaAndIndexes,
   ensureTempArchiveDatabaseExists,
@@ -113,12 +118,12 @@ app.post('/api/admin/logout', (req, res) => {
   res.status(204).end()
 })
 
-// GET /api/jobs — search, filter, sort (excludes >3 months expired jobs from main feed; searches temp archive DB when q or includeArchived is set)
+// GET /api/jobs — search, filter, sort (excludes >1 year expired jobs from main feed; searches temp archive DB when q or includeArchived is set)
 app.get('/api/jobs', async (req, res) => {
   const { q = '', category = 'all', region = 'all', sort = 'deadline', includeArchived = 'false' } = req.query
   const shouldSearchArchive = Boolean(String(q).trim()) || includeArchived === 'true'
 
-  const conditions = [`(deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '3 months')`]
+  const conditions = [`(deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '1 year')`]
   const params = []
 
   if (q) {
@@ -149,9 +154,11 @@ app.get('/api/jobs', async (req, res) => {
       pool.query(`
         WITH job_stats AS (
           SELECT
-            COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '3 months')::int AS total_jobs,
-            COALESCE(SUM(positions) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '3 months'), 0)::int AS total_positions,
+            COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '1 year')::int AS total_jobs,
+            COALESCE(SUM(positions) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '1 year'), 0)::int AS total_positions,
             COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
+            COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE OR COALESCE(posted, created_at::date) = CURRENT_DATE)::int AS added_today,
+            COUNT(*) FILTER (WHERE updated_at >= CURRENT_DATE)::int AS synced_today,
             MAX(GREATEST(COALESCE(updated_at, created_at), created_at)) AS latest_job_update
           FROM jobs
         ),
@@ -164,6 +171,7 @@ app.get('/api/jobs', async (req, res) => {
           total_jobs,
           total_positions,
           open_jobs,
+          CASE WHEN added_today > 0 THEN added_today ELSE synced_today END AS added_today,
           COALESCE(latest_ingest_update, latest_job_update)::date AS latest_update,
           CASE
             WHEN latest_ingest_update IS NOT NULL THEN 'ingest_run'
@@ -193,6 +201,7 @@ app.get('/api/jobs', async (req, res) => {
         totalJobs: stats.total_jobs,
         totalPositions: stats.total_positions,
         openJobs: stats.open_jobs,
+        addedToday: stats.added_today || 0,
         archivedJobs: archivedTotalCount,
         latestUpdate: stats.latest_update,
         latestUpdateSource: stats.latest_update_source,
@@ -228,7 +237,18 @@ app.get('/api/jobs/:id', async (req, res) => {
   }
 })
 
-// GET /api/dashboard/report — Admin Dashboard report on newly added jobs, ingest runs, master sources & temp archive DB
+// POST /api/analytics/track — PDPA-consented visitor & demographic telemetry
+app.post('/api/analytics/track', async (req, res) => {
+  try {
+    const result = await recordVisitorEvent(pool, req.body || {}, req)
+    res.status(202).json(result)
+  } catch (err) {
+    console.warn('Visitor analytics track warning:', err.message)
+    res.status(202).json({ ok: false })
+  }
+})
+
+// GET /api/dashboard/report — Admin Dashboard report on newly added jobs, ingest runs, master sources, visitor analytics & temp archive DB
 app.get('/api/dashboard/report', async (req, res) => {
   const days = Math.min(90, Math.max(1, Number(req.query.days) || 30))
   try {
@@ -243,6 +263,7 @@ app.get('/api/dashboard/report', async (req, res) => {
       masterSourcesListRes,
       archivedCount,
       schedulerStatus,
+      visitorAnalytics,
     ] = await Promise.all([
       pool.query(`
         SELECT
@@ -317,6 +338,7 @@ app.get('/api/dashboard/report', async (req, res) => {
       `).catch(() => ({ rows: [] })),
       getTempArchiveCount(archivePool),
       dailyScheduler.getStatus(),
+      getVisitorAnalyticsReport(pool, days).catch(() => null),
     ])
 
     let recentJobs = recentAddedRes.rows
@@ -344,6 +366,7 @@ app.get('/api/dashboard/report', async (req, res) => {
       masterSourcesStats: masterSourcesStatsRes.rows[0],
       masterSources: masterSourcesListRes.rows,
       scheduler: schedulerStatus,
+      visitorAnalytics,
     })
   } catch (err) {
     console.error(err)
@@ -504,6 +527,7 @@ app.delete('/api/admin/ads/:id', requireAdminAuth, async (req, res) => {
 async function bootstrapDatabaseResources() {
   try {
     await ensureMasterSourcesSchemaAndIndexes(pool)
+    await ensureAnalyticsSchema(pool)
     await ensureTempArchiveDatabaseExists()
     await ensureArchiveSchemaAndIndexes(archivePool)
   } catch (err) {

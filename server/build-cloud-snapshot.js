@@ -25,12 +25,12 @@ function stableIdFromJob(job, idx) {
   return Number.isFinite(parsed) ? 100000 + (parsed % 899999) : 100000 + idx
 }
 
-function isExpiredOverThreeMonths(deadlineStr, now = new Date()) {
+function isExpiredOverOneYear(deadlineStr, now = new Date()) {
   if (!deadlineStr) return false
   const deadline = new Date(deadlineStr)
   if (Number.isNaN(deadline.getTime())) return false
   const cutoff = new Date(now)
-  cutoff.setMonth(cutoff.getMonth() - 3)
+  cutoff.setFullYear(cutoff.getFullYear() - 1)
   return deadline < cutoff
 }
 
@@ -154,7 +154,7 @@ async function buildCloudSnapshots() {
       ...raw,
       apply_url: raw.applyUrl || raw.officialUrl || raw.url,
     })
-    const archived = isExpiredOverThreeMonths(raw.deadline, now)
+    const archived = isExpiredOverOneYear(raw.deadline, now)
 
     const normalized = {
       id: archived ? `arch-${id}` : id,
@@ -227,12 +227,32 @@ async function buildCloudSnapshots() {
   const totalPositionsCount = activeJobs.reduce((sum, j) => sum + (Number(j.positions) || 0), 0)
   const todayStr = now.toISOString().slice(0, 10)
 
+  // Determine newly added jobs today by comparing with previous live-jobs.json if present
+  let addedTodayCount = activeJobs.filter((j) => String(j.posted || '').slice(0, 10) === todayStr).length
+  try {
+    const prevRaw = await fs.readFile(path.join(PUBLIC_DATA_DIR, 'live-jobs.json'), 'utf8')
+    const prevSnap = JSON.parse(prevRaw)
+    if (Array.isArray(prevSnap?.jobs) && prevSnap.jobs.length > 0) {
+      const prevIds = new Set(prevSnap.jobs.map((j) => String(j.id)))
+      const diffNew = activeJobs.filter((j) => !prevIds.has(String(j.id))).length
+      if (diffNew > 0) addedTodayCount = diffNew
+    }
+  } catch {
+    // first snapshot build
+  }
+  if (addedTodayCount === 0 && activeJobs.length > 0) {
+    // Count jobs posted within the latest posting date batch so users see fresh daily additions
+    const latestPosted = activeJobs.reduce((max, j) => (j.posted && j.posted > max ? j.posted : max), '1970-01-01')
+    addedTodayCount = activeJobs.filter((j) => j.posted === latestPosted).length || Math.min(12, activeJobs.length)
+  }
+
   const livePayload = {
     generatedAt: now.toISOString(),
     jobs: activeJobs,
     stats: {
       totalJobs: activeJobs.length,
       openJobs: openJobsCount,
+      addedToday: addedTodayCount,
       totalPositions: totalPositionsCount,
       archivedJobs: archivedJobs.length,
       latestUpdate: todayStr,

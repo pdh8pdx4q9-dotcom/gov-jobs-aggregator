@@ -13,7 +13,6 @@ import {
   logoutAdmin,
   normalizeAd,
   saveAds,
-  startLocalAdminSession,
   toggleAdminAd,
   updateAdminAd,
   validateAd,
@@ -124,11 +123,6 @@ export default function AdminAds() {
     setAds(current => current.map(ad => ad.id === id ? { ...ad, status: ad.status === 'active' ? 'paused' : 'active' } : ad))
   }
 
-  function useLocalMode() {
-    startLocalAdminSession()
-    setMode('local')
-  }
-
   async function logout() {
     await logoutAdmin()
     navigate('/admin/login', { replace: true })
@@ -140,7 +134,7 @@ export default function AdminAds() {
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-thai-blue">Admin</p>
         <h1 className="text-2xl font-bold text-gray-900">จัดการโฆษณา</h1>
-        <p className="text-sm text-gray-600 mt-1">จัดการแคมเปญผ่าน JWT API เมื่อพร้อม หรือใช้ local fallback ระหว่างพัฒนา</p>
+        <p className="text-sm text-gray-600 mt-1">จัดการแคมเปญโฆษณาและพื้นที่ประชาสัมพันธ์บน หางานราชการ.com</p>
       </div>
 
       <div className="card mb-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
@@ -152,13 +146,6 @@ export default function AdminAds() {
           <button type="button" onClick={logout} className="btn-secondary justify-center text-red-600 hover:text-red-700">ออกจากระบบ</button>
         </div>
       </div>
-
-      {mode === 'api' && (
-        <div className="card mb-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
-          <p className="text-sm text-gray-600">ถ้า API/ฐานข้อมูลยังไม่พร้อม สามารถสลับมาใช้ local fallback เพื่อจัด layout และข้อมูลตัวอย่างได้</p>
-          <button type="button" onClick={useLocalMode} className="btn-secondary justify-center">ใช้ Local</button>
-        </div>
-      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatCard label="แคมเปญทั้งหมด" value={ads.length.toLocaleString()} />

@@ -45,7 +45,7 @@ export function useJobs(
       const activeFiltered = filterList(snap.jobs, { search, category, region, sort })
       return {
         jobs: [...activeFiltered, ...archivedMatches],
-        stats: normalizeStats(snap.stats),
+        stats: normalizeStats(snap.stats, snap.jobs),
         archivedMatchCount: archivedMatches.length,
       }
     }
@@ -142,27 +142,46 @@ function filterList(sourceJobs, { search, category, region, sort }) {
 }
 
 function getMockStats() {
+  const today = new Date().toISOString().slice(0, 10)
+  const latest = JOBS.reduce((acc, job) => {
+    const posted = job.posted || acc
+    return posted > acc ? posted : acc
+  }, '1970-01-01')
+  const addedToday = JOBS.filter(job => job.posted === today).length || JOBS.filter(job => job.posted === latest).length
   return {
     totalJobs: JOBS.length,
     openJobs: JOBS.filter(job => getStatus(job.deadline) !== 'closed').length,
+    addedToday,
     totalPositions: JOBS.reduce((sum, job) => sum + (Number(job.positions) || 0), 0),
     archivedJobs: 0,
-    latestUpdate: JOBS.reduce((latest, job) => {
-      const posted = job.posted || latest
-      return posted > latest ? posted : latest
-    }, '1970-01-01'),
+    latestUpdate: latest,
     latestUpdateSource: 'offline_seed',
   }
 }
 
-function normalizeStats(stats = {}) {
+function normalizeStats(stats = {}, sourceJobs = []) {
   const fallback = getMockStats()
+  const latest = stats.latestUpdate || fallback.latestUpdate
+  let addedToday = stats.addedToday
+  if (addedToday === undefined || addedToday === null) {
+    if (Array.isArray(sourceJobs) && sourceJobs.length > 0) {
+      const today = new Date().toISOString().slice(0, 10)
+      const latestDay = String(latest).slice(0, 10)
+      addedToday =
+        sourceJobs.filter(j => String(j.posted || '').slice(0, 10) === today).length ||
+        sourceJobs.filter(j => String(j.posted || '').slice(0, 10) === latestDay).length ||
+        sourceJobs.filter(j => String(j.created_at || '').slice(0, 10) === today).length
+    } else {
+      addedToday = 0
+    }
+  }
   return {
     totalJobs: Number(stats.totalJobs ?? fallback.totalJobs),
     openJobs: Number(stats.openJobs ?? fallback.openJobs),
+    addedToday: Number(addedToday) || 0,
     totalPositions: Number(stats.totalPositions ?? fallback.totalPositions),
     archivedJobs: Number(stats.archivedJobs ?? 0),
-    latestUpdate: stats.latestUpdate || fallback.latestUpdate,
+    latestUpdate: latest,
     latestUpdateSource: stats.latestUpdateSource || fallback.latestUpdateSource,
   }
 }

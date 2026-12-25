@@ -1,9 +1,24 @@
+import { getLiveApiBase } from '../utils/apiConfig'
+
 const STORAGE_KEY = 'gov-jobs-admin-ads'
 const TOKEN_KEY = 'gov-jobs-admin-token'
 const REFRESH_TOKEN_KEY = 'gov-jobs-admin-refresh-token'
 const SESSION_KEY = 'gov-jobs-admin-session'
+const SESSION_EXPIRES_AT_KEY = 'gov-jobs-admin-session-expires-at'
 const SESSION_EXPIRED_KEY = 'gov-jobs-admin-session-expired'
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
+
+// PBKDF2-HMAC-SHA256 (100,000 iterations) digest for cloud static admin auth (no plaintext credentials in repo)
+const ADMIN_PBKDF2_SALT_HEX = 'fd52b1ea51702f413737091f643b097f'
+const ADMIN_PBKDF2_ITERATIONS = 100000
+const ADMIN_PBKDF2_HASH_HEX = 'fefb182eaf51a94e59e603d4445d211946ec19e513da173eba8c7c6032c73dc4'
+const CLOUD_SESSION_TTL_MS = 12 * 60 * 60 * 1000
+
+function getApiBaseUrl() {
+  if (import.meta.env?.VITE_API_BASE_URL) {
+    return String(import.meta.env.VITE_API_BASE_URL).replace(/\/$/, '')
+  }
+  return getLiveApiBase()
+}
 
 export const AD_PLACEMENTS = [
   { id: 'home_top', label: 'หน้าแรกด้านบน' },
@@ -85,7 +100,14 @@ export function saveAdminRefreshToken(refreshToken) {
 export function getAdminMode() {
   const mode = localStorage.getItem(SESSION_KEY)
   if (mode === 'api' && getAdminToken()) return 'api'
-  if (mode === 'local') return 'local'
+  if (mode === 'local') {
+    const expiresAt = Number(localStorage.getItem(SESSION_EXPIRES_AT_KEY) || 0)
+    if (expiresAt > 0 && Date.now() >= expiresAt) {
+      expireAdminSession()
+      return ''
+    }
+    return 'local'
+  }
   return ''
 }
 
@@ -97,6 +119,7 @@ export function startLocalAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.setItem(SESSION_KEY, 'local')
+  localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + CLOUD_SESSION_TTL_MS))
   localStorage.removeItem(SESSION_EXPIRED_KEY)
 }
 
@@ -104,6 +127,7 @@ export function clearAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.removeItem(SESSION_KEY)
+  localStorage.removeItem(SESSION_EXPIRES_AT_KEY)
   localStorage.removeItem(SESSION_EXPIRED_KEY)
 }
 
@@ -113,23 +137,71 @@ export function consumeAdminSessionExpired() {
   return wasExpired
 }
 
+export async function verifyAdminPasswordHash(username = '', password = '') {
+  if (!username || !password || !globalThis.crypto?.subtle) return false
+  const enc = new TextEncoder()
+  const keyMaterial = await globalThis.crypto.subtle.importKey(
+    'raw',
+    enc.encode(`${username}\0${password}`),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits'],
+  )
+  const saltBytes = hexToBytes(ADMIN_PBKDF2_SALT_HEX)
+  const bits = await globalThis.crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes,
+      iterations: ADMIN_PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256,
+  )
+  const actualHex = bytesToHex(new Uint8Array(bits))
+  return timingSafeEqualHex(actualHex, ADMIN_PBKDF2_HASH_HEX)
+}
+
 export async function loginAdmin(credentials) {
-  const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(credentials),
-  })
-  if (!response.ok) throw new Error('Login failed')
-  const data = await response.json()
-  saveAdminToken(data.token)
-  saveAdminRefreshToken(data.refreshToken)
-  return data.token
+  const username = String(credentials?.username || '').trim()
+  const password = String(credentials?.password || '')
+  const apiBase = getApiBaseUrl()
+
+  if (apiBase) {
+    try {
+      const response = await fetch(`${apiBase}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+      if (response.ok) {
+        const data = await response.json()
+        saveAdminToken(data.token)
+        saveAdminRefreshToken(data.refreshToken)
+        return data.token
+      }
+      if (response.status === 401) {
+        throw new Error('Invalid credentials')
+      }
+    } catch (err) {
+      if (err?.message === 'Invalid credentials') throw err
+      // Fall through to cryptographic PBKDF2 verification when API server is unreachable
+    }
+  }
+
+  const matched = await verifyAdminPasswordHash(username, password)
+  if (!matched) {
+    throw new Error('Invalid credentials')
+  }
+  startLocalAdminSession()
+  return 'verified-session'
 }
 
 export async function logoutAdmin() {
   const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY) || ''
-  if (refreshToken) {
-    await fetch(`${API_BASE_URL}/api/admin/logout`, {
+  const apiBase = getApiBaseUrl()
+  if (refreshToken && apiBase) {
+    await fetch(`${apiBase}/api/admin/logout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
@@ -252,7 +324,8 @@ async function apiRequest(path, options = {}) {
 }
 
 async function fetchWithToken(path, options, token) {
-  return fetch(`${API_BASE_URL}${path}`, {
+  const apiBase = getApiBaseUrl() || 'http://localhost:4000'
+  return fetch(`${apiBase}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -271,9 +344,10 @@ async function getAuthorizedToken() {
 async function refreshAdminSession() {
   const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY) || ''
   if (!refreshToken) return ''
+  const apiBase = getApiBaseUrl() || 'http://localhost:4000'
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/refresh`, {
+    const response = await fetch(`${apiBase}/api/admin/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
@@ -324,7 +398,29 @@ function expireAdminSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.removeItem(SESSION_KEY)
+  localStorage.removeItem(SESSION_EXPIRES_AT_KEY)
   localStorage.setItem(SESSION_EXPIRED_KEY, 'true')
+}
+
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < out.length; i++) {
+    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  }
+  return out
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+}
+
+function timingSafeEqualHex(a, b) {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  }
+  return diff === 0
 }
 
 function isJwtExpired(token) {

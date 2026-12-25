@@ -75,7 +75,7 @@ async function ensureArchiveSchemaAndIndexes(archivePool) {
       created_at          TIMESTAMPTZ,
       updated_at          TIMESTAMPTZ,
       archived_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      archive_reason      TEXT NOT NULL DEFAULT 'expired_over_3_months'
+      archive_reason      TEXT NOT NULL DEFAULT 'expired_over_1_year'
     )
   `)
 
@@ -99,14 +99,54 @@ async function ensureArchiveSchemaAndIndexes(archivePool) {
   `)
 }
 
-async function archiveExpiredJobsOverThreeMonths(mainPool, archivePool) {
+async function archiveExpiredJobsOverOneYear(mainPool, archivePool) {
   await ensureArchiveSchemaAndIndexes(archivePool)
+
+  // Restore any previously archived jobs that expired less than 1 year ago so users can track exam results for 1 full year
+  try {
+    const { rows: restorable } = await archivePool.query(
+      `SELECT * FROM archived_jobs
+       WHERE deadline IS NULL OR deadline >= (CURRENT_DATE - INTERVAL '1 year')`,
+    )
+    for (const r of restorable) {
+      await mainPool.query(
+        `INSERT INTO jobs (
+          title, department, ministry, category, region, location,
+          salary, positions, deadline, posted, requirements, education, type,
+          source, url, apply_url, tags, hot, organization, province, employment_type,
+          qualification, contact_information, official_url, pdf_attachments, logo_url,
+          downloaded_files, source_rank, source_reliability, source_endpoint,
+          source_record_id, content_hash, raw_payload
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6,
+          $7, $8, $9, $10, $11, $12, $13,
+          $14, $15, $16, $17, $18, $19, $20, $21,
+          $22, $23, $24, $25, $26,
+          $27, $28, $29, $30,
+          $31, $32, $33
+        )
+        ON CONFLICT DO NOTHING`,
+        [
+          r.title, r.department, r.ministry, r.category, r.region, r.location,
+          r.salary, r.positions, r.deadline, r.posted, r.requirements, r.education, r.type,
+          r.source, r.url, r.apply_url, r.tags, r.hot, r.organization, r.province, r.employment_type,
+          r.qualification, r.contact_information, r.official_url, r.pdf_attachments, r.logo_url,
+          r.downloaded_files, r.source_rank, r.source_reliability, r.source_endpoint,
+          r.source_record_id, r.content_hash, r.raw_payload,
+        ],
+      )
+      await archivePool.query(`DELETE FROM archived_jobs WHERE archive_id = $1`, [r.archive_id])
+    }
+  } catch {
+    // non-fatal if optional columns differ
+  }
 
   const { rows: expiredRows } = await mainPool.query(
     `SELECT *
      FROM jobs
      WHERE deadline IS NOT NULL
-       AND deadline < (CURRENT_DATE - INTERVAL '3 months')
+       AND deadline < (CURRENT_DATE - INTERVAL '1 year')
      ORDER BY id ASC`,
   )
 
@@ -139,7 +179,7 @@ async function archiveExpiredJobsOverThreeMonths(mainPool, archivePool) {
         $23, $24, $25, $26, $27,
         $28, $29, $30, $31,
         $32, $33, $34, $35, $36,
-        NOW(), 'expired_over_3_months'
+        NOW(), 'expired_over_1_year'
       )
       ON CONFLICT (original_job_id) DO UPDATE SET
         title = EXCLUDED.title,
@@ -270,7 +310,8 @@ async function getTempArchiveCount(archivePool) {
 
 module.exports = {
   DEFAULT_ARCHIVE_DB_NAME,
-  archiveExpiredJobsOverThreeMonths,
+  archiveExpiredJobsOverOneYear,
+  archiveExpiredJobsOverThreeMonths: archiveExpiredJobsOverOneYear,
   buildDbConfig,
   createArchivePool,
   ensureArchiveSchemaAndIndexes,

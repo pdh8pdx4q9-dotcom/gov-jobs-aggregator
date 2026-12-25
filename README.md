@@ -2,8 +2,8 @@
 
 ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศในที่เดียว
 
-Live: https://upthawatchai.github.io/gov-jobs-aggregator/
-GitHub: https://github.com/UPThawatchai/gov-jobs-aggregator
+Live: https://หางานราชการ.com/ (https://xn--12clj3d7bc4c0cbcc.com/)
+GitHub: https://github.com/pdh8pdx4q9-dotcom/gov-jobs-aggregator
 
 ## Goal
 

@@ -38,7 +38,7 @@ describe('FacebookComments', () => {
 
     const plugin = container.querySelector('.fb-comments')
     expect(screen.getByText('Facebook พร้อมใช้งาน')).toBeInTheDocument()
-    expect(plugin).toHaveAttribute('data-href', 'https://หางานราชการ.com/#/job/999')
+    expect(plugin).toHaveAttribute('data-href', 'https://หางานราชการ.com/job/999')
     expect(plugin).toHaveAttribute('data-numposts', '6')
 
     const script = document.getElementById('facebook-jssdk')

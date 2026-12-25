@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { getDaysLeft, getStatus } from '../data/jobs'
 import { cleanField } from '../utils/formatField'
+import { getExamStage } from '../utils/examResults'
 import AgencyLogo from './AgencyLogo'
 
 const CAT_COLORS = {
@@ -25,6 +26,7 @@ function StatusBadge({ deadline }) {
 export default function JobCard({ job, isFav, onToggleFav }) {
   const colors = CAT_COLORS[job.category] || { bg: 'bg-white', border: 'border-l-gray-300', icon: 'bg-gray-100' }
   const status = getStatus(job.deadline)
+  const examStage = getExamStage(job)
   const isArchived = Boolean(job.is_archived)
   const isClosed = status === 'closed'
   const deadlineText = job.deadline
@@ -54,7 +56,15 @@ export default function JobCard({ job, isFav, onToggleFav }) {
 
       {isArchived ? (
         <span className="absolute top-3 right-3 z-10 text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold pointer-events-none">
-          📦 คลังงานเก่า (&gt;3 เดือน)
+          📦 คลังงานเก่า (&gt;1 ปี)
+        </span>
+      ) : examStage === 'result_announced' ? (
+        <span className="absolute top-3 right-3 z-10 text-[11px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold pointer-events-none">
+          🏆 ประกาศผลสอบแล้ว
+        </span>
+      ) : examStage === 'shortlist_announced' ? (
+        <span className="absolute top-3 right-3 z-10 text-[11px] bg-indigo-100 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-full font-semibold pointer-events-none">
+          📋 รายชื่อผู้มีสิทธิ์สอบ
         </span>
       ) : job.hot ? (
         <span className="absolute top-3 right-3 z-10 text-xs bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full font-medium pointer-events-none">

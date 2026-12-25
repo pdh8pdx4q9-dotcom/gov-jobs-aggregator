@@ -76,12 +76,20 @@ describe('AdminAds', () => {
     expect(screen.getAllByText('active').length).toBeGreaterThan(0)
   })
 
-  it('starts a local admin session from the login page', () => {
+  it('does not render the removed local fallback button on the login page and authenticates valid admin credentials', async () => {
     renderWithRouter(<AdminLogin />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'ใช้ local fallback' }))
+    expect(screen.queryByRole('button', { name: /local fallback/i })).not.toBeInTheDocument()
 
-    expect(localStorage.getItem('gov-jobs-admin-session')).toBe('local')
+    fireEvent.change(screen.getByPlaceholderText('กรอกชื่อผู้ใช้แอดมิน'), {
+      target: { value: 'sinjugu' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('กรอกรหัสผ่านแอดมิน'), {
+      target: { value: 'wrong-pass' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'เข้าสู่ระบบผู้ดูแล' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ชื่อผู้ใช้หรือรหัสผ่านผู้ดูแลระบบไม่ถูกต้อง')
   })
 
   it('shows an expired session message on the login page', () => {

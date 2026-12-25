@@ -23,16 +23,18 @@ vi.mock('../hooks/useJobs', () => ({
         location: 'กรุงเทพมหานคร',
         salary: '15,000 บาท',
         positions: 5,
-        deadline: '2026-06-15',
+        deadline: '2027-06-15',
       },
     ],
     stats: {
       totalJobs: 66,
       openJobs: 61,
+      addedToday: 14,
       totalPositions: 2432,
       latestUpdate: '2026-05-19',
       latestUpdateSource: 'ingest_run',
     },
+    archivedMatchCount: 0,
     loading: false,
     error: null,
     fromApi: true,
@@ -44,7 +46,7 @@ vi.mock('../components/JobCard', () => ({
 }))
 
 describe('Home', () => {
-  it('renders hero stats from API-backed totals', () => {
+  it('renders compact hero stats with addedToday, small authentic gov source line, and omits removed badges', () => {
     render(
       <MemoryRouter>
         <Home />
@@ -52,9 +54,14 @@ describe('Home', () => {
     )
 
     expect(screen.getByText('🟢 61 ตำแหน่งเปิดรับ')).toBeInTheDocument()
-    expect(screen.getByText('📋 รวม 66 ตำแหน่ง')).toBeInTheDocument()
+    expect(screen.getByText('✨ วันนี้อัปเดตใหม่ 14 ตำแหน่ง')).toBeInTheDocument()
     expect(screen.getByText('👥 2,432 อัตราว่าง')).toBeInTheDocument()
     expect(screen.getByText(/อัปเดตล่าสุด/)).toHaveTextContent('19 พ.ค. 2569')
-    expect(screen.getByText('🗄️ DB ingest')).toBeInTheDocument()
+    expect(screen.getByText(/แหล่งข้อมูลราชการแท้/)).toBeInTheDocument()
+
+    // Removed per user instructions (#2, #8, #9)
+    expect(screen.queryByText(/DB ingest/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/รวม 66 ตำแหน่ง/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/คัดกรองเฉพาะประกาศจากเว็บไซต์หน่วยงานภาครัฐโดยตรง/)).not.toBeInTheDocument()
   })
 })

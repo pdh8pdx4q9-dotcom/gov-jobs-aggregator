@@ -7,17 +7,34 @@ import { useJobs } from '../hooks/useJobs'
 import { getEmbeddablePdfUrl, getJobPdfDocument } from '../utils/jobDocuments'
 import { cleanField } from '../utils/formatField'
 import { getApplyUrl } from '../utils/jobLinks'
+import {
+  getExamStage,
+  getExamStageMeta,
+  getOfficialExamResultUrl,
+  useExamWatchlist,
+} from '../utils/examResults'
 import SEOHead from '../components/SEOHead'
 import PublicAd from '../components/PublicAd'
 import FacebookComments from '../components/FacebookComments'
 import AgencyLogo from '../components/AgencyLogo'
+import { trackVisitorEvent } from '../services/visitorAnalytics'
 
 export default function JobDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { isFav, toggle } = useFavorites()
+  const { isWatching, toggleWatch } = useExamWatchlist()
   const [pdfFullscreen, setPdfFullscreen] = useState(false)
   const { job, loading, error, fromApi } = useJob(id)
+
+  useEffect(() => {
+    if (!job?.id) return
+    trackVisitorEvent({
+      eventType: 'job_view',
+      path: `/job/${job.id}`,
+      job,
+    })
+  }, [job])
 
   useEffect(() => {
     if (!pdfFullscreen) return undefined
@@ -61,6 +78,10 @@ export default function JobDetail() {
   const status = getStatus(job.deadline)
   const daysLeft = getDaysLeft(job.deadline)
   const applyUrl = getApplyUrl(job, SOURCES)
+  const examStage = getExamStage(job)
+  const examStageMeta = getExamStageMeta(examStage)
+  const officialResultUrl = getOfficialExamResultUrl(job, SOURCES)
+  const watchingExam = isWatching(job.id)
   const pdfDocument = getJobPdfDocument(job)
   const embedPdfUrl = pdfDocument ? getEmbeddablePdfUrl(pdfDocument.url) : ''
   const relatedJobs = categoryJobs.filter(item => item.id !== job.id).slice(0, 3)
@@ -97,7 +118,7 @@ export default function JobDetail() {
             )}
             {job.is_archived && (
               <p className="inline-block mt-2 bg-slate-200 text-slate-800 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
-                📦 ข้อมูลย้อนหลังจากคลังงานเก่า (หมดเขตเกิน 3 เดือน · Temp Archive DB)
+                📦 ข้อมูลย้อนหลังจากคลังงานเก่า (หมดเขตเกิน 1 ปี · Temp Archive DB)
               </p>
             )}
             {fromApi && <p className="text-[11px] text-green-600 mt-2">ข้อมูลล่าสุดจากฐานข้อมูล</p>}
@@ -242,6 +263,44 @@ export default function JobDetail() {
             </div>
           </div>
         )}
+
+        {/* Exam Result Tracking Section (#11) */}
+        <div className="mb-5 rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 p-3.5 sm:p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <span className="text-xs font-bold text-slate-900">📋 ติดตามประกาศผลสอบหน่วยงานนี้</span>
+                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${examStageMeta.badgeClass}`}>
+                  {examStageMeta.label}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">
+                ระบบเก็บข้อมูลประกาศไว้ 1 ปีเต็ม เพื่อใช้ตรวจสอบรายชื่อผู้มีสิทธิ์สอบ วันเวลาสถานที่สอบ และผลสอบรอบสุดท้าย
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => toggleWatch(job.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  watchingExam
+                    ? 'bg-amber-50 border-amber-300 text-amber-800'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-thai-blue'
+                }`}
+              >
+                {watchingExam ? '🔔 กำลังติดตามผลสอบ' : '🔔 กดติดตามผลสอบ'}
+              </button>
+              <a
+                href={officialResultUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+              >
+                เช็คผลสอบเว็บหน่วยงาน ↗
+              </a>
+            </div>
+          </div>
+        </div>
 
         {/* CTA */}
         <div className="flex gap-3">
