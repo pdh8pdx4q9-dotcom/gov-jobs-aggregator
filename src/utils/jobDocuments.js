@@ -45,6 +45,8 @@ export function getJobPdfDocument(job) {
   }
 
   const document = getFirstDocumentFromList(job.documents)
+    ?? getFirstDocumentFromList(job.pdf_attachments)
+    ?? getFirstDocumentFromList(job.pdfAttachments)
   if (typeof document === 'string') {
     return {
       title: 'ประกาศรับสมัครฉบับ PDF',
@@ -60,4 +62,30 @@ export function getJobPdfDocument(job) {
   }
 
   return null
+}
+
+const FRAME_BLOCKED_PDF_HOSTS = new Set(['job.ocsc.go.th'])
+
+export function getEmbeddablePdfUrl(pdfUrl) {
+  if (!isSafeHttpUrl(pdfUrl)) return ''
+  try {
+    const parsed = new URL(pdfUrl.trim())
+    if (FRAME_BLOCKED_PDF_HOSTS.has(parsed.hostname.toLowerCase())) {
+      const configuredApi = (import.meta.env?.VITE_API_URL || '').trim()
+      const host = globalThis.location?.hostname || 'localhost'
+      const isLocal = host === 'localhost' || host === '127.0.0.1'
+      if (isLocal) {
+        const apiBase = configuredApi || 'http://localhost:4000'
+        return `${apiBase.replace(/\/$/, '')}/api/pdf-proxy?url=${encodeURIComponent(parsed.toString())}`
+      }
+      if (configuredApi && !/^https?:\/\/(localhost|127\.0\.0\.1)\b/i.test(configuredApi)) {
+        return `${configuredApi.replace(/\/$/, '')}/api/pdf-proxy?url=${encodeURIComponent(parsed.toString())}`
+      }
+      // Static cloud fallback viewer when upstream .go.th blocks direct iframe embedding
+      return `https://docs.google.com/viewer?url=${encodeURIComponent(parsed.toString())}&embedded=true`
+    }
+    return parsed.toString()
+  } catch {
+    return pdfUrl.trim()
+  }
 }

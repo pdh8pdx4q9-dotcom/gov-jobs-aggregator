@@ -1,4 +1,4 @@
-export const SITE_URL = 'https://upthawatchai.github.io/gov-jobs-aggregator/'
+export const SITE_URL = import.meta.env?.VITE_SITE_URL || 'https://หางานราชการ.com/'
 const DEFAULT_DESCRIPTION = 'ค้นหางานราชการ รัฐวิสาหกิจ และท้องถิ่นทั่วประเทศไทย พร้อมตัวกรองหมวดหมู่ พื้นที่ วันหมดเขต และลิงก์สมัครจากแหล่งต้นทาง'
 
 const ROUTE_META = {
@@ -21,6 +21,15 @@ const ROUTE_META = {
   '/articles': {
     title: 'บทความเตรียมสมัครงานราชการ | รวมงานราชการไทย',
     description: 'รวมบทความแนวทางเตรียมตัวสมัครงานราชการ เทคนิคสอบสัมภาษณ์ และจิตวิทยา HR สำหรับผู้ที่ต้องการทำงานราชการ',
+  },
+  '/contact': {
+    title: 'ติดต่อเรา | รวมงานราชการไทย',
+    description: 'ช่องทางการติดต่อทีมงาน หางานราชการ.com แจ้งข่าวประกาศสอบราชการ และติดต่อลงโฆษณาประชาสัมพันธ์',
+  },
+  '/admin/dashboard': {
+    title: 'รายงานตำแหน่งงานแอดมิน | รวมงานราชการไทย',
+    description: 'รายงานตำแหน่งงานที่เพิ่มใหม่ สถานะ Scheduler และทะเบียนแหล่งข้อมูลราชการ',
+    robots: 'noindex,nofollow',
   },
   '/admin/ads': {
     title: 'จัดการโฆษณา | รวมงานราชการไทย',

@@ -9,7 +9,9 @@ import Sources from './pages/Sources'
 import Notify from './pages/Notify'
 import Articles from './pages/Articles'
 import ArticleDetail from './pages/ArticleDetail'
+import Contact from './pages/Contact'
 import AdminAds from './pages/AdminAds'
+import AdminDashboard from './pages/AdminDashboard'
 import AdminLogin from './pages/AdminLogin'
 import { hasAdminSession } from './services/ads'
 
@@ -17,7 +19,7 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <SEOHead />
-      <div className="min-h-screen flex flex-col bg-transparent text-gray-100 font-sans">
+      <div className="min-h-screen flex flex-col bg-transparent text-gray-900 font-sans">
         <Header />
         <main className="flex-1">
           <Routes>
@@ -26,9 +28,12 @@ export default function App() {
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/sources" element={<Sources />} />
             <Route path="/notify" element={<Notify />} />
+            <Route path="/contact" element={<Contact />} />
             <Route path="/articles" element={<Articles />} />
             <Route path="/articles/:slug" element={<ArticleDetail />} />
+            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin/dashboard" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
             <Route path="/admin/ads" element={<RequireAdmin><AdminAds /></RequireAdmin>} />
           </Routes>
         </main>

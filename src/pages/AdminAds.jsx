@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AdminNav from '../components/AdminNav'
 import {
   AD_PLACEMENTS,
   createBlankAd,
@@ -135,10 +136,11 @@ export default function AdminAds() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 page-in">
+      <AdminNav />
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-thai-blue">Admin</p>
-        <h1 className="text-2xl font-bold text-white">จัดการโฆษณา</h1>
-        <p className="text-sm text-white/60 mt-1">จัดการแคมเปญผ่าน JWT API เมื่อพร้อม หรือใช้ local fallback ระหว่างพัฒนา</p>
+        <h1 className="text-2xl font-bold text-gray-900">จัดการโฆษณา</h1>
+        <p className="text-sm text-gray-600 mt-1">จัดการแคมเปญผ่าน JWT API เมื่อพร้อม หรือใช้ local fallback ระหว่างพัฒนา</p>
       </div>
 
       <div className="card mb-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
@@ -153,7 +155,7 @@ export default function AdminAds() {
 
       {mode === 'api' && (
         <div className="card mb-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
-          <p className="text-sm text-white/60">ถ้า API/ฐานข้อมูลยังไม่พร้อม สามารถสลับมาใช้ local fallback เพื่อจัด layout และข้อมูลตัวอย่างได้</p>
+          <p className="text-sm text-gray-600">ถ้า API/ฐานข้อมูลยังไม่พร้อม สามารถสลับมาใช้ local fallback เพื่อจัด layout และข้อมูลตัวอย่างได้</p>
           <button type="button" onClick={useLocalMode} className="btn-secondary justify-center">ใช้ Local</button>
         </div>
       )}
@@ -168,8 +170,8 @@ export default function AdminAds() {
       <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5 items-start">
         <form onSubmit={submitAd} className="card space-y-4">
           <div>
-            <h2 className="text-base font-bold text-white">{editingId ? 'แก้ไขแคมเปญ' : 'เพิ่มแคมเปญ'}</h2>
-            <p className="text-xs text-white/40">ข้อมูลจะบันทึกตามโหมดที่เลือกด้านบน</p>
+            <h2 className="text-base font-bold text-gray-900">{editingId ? 'แก้ไขแคมเปญ' : 'เพิ่มแคมเปญ'}</h2>
+            <p className="text-xs text-gray-500">ข้อมูลจะบันทึกตามโหมดที่เลือกด้านบน</p>
           </div>
 
           <FormField label="ชื่อแคมเปญ" error={errors.title}>
@@ -265,18 +267,18 @@ export default function AdminAds() {
 
         <div className="space-y-3">
           {ads.length === 0 ? (
-            <div className="card text-center py-12 text-white/40">ยังไม่มีแคมเปญโฆษณา</div>
+            <div className="card text-center py-12 text-gray-500">ยังไม่มีแคมเปญโฆษณา</div>
           ) : ads.map(ad => (
             <article key={ad.id} className="card">
               <div className="flex flex-col sm:flex-row sm:items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <h2 className="font-bold text-white">{ad.title}</h2>
+                    <h2 className="font-bold text-gray-900">{ad.title}</h2>
                     <StatusBadge status={ad.status} />
                   </div>
-                  <p className="text-sm text-white/60">{ad.advertiser}</p>
-                  <p className="text-xs text-white/40 mt-1">{getPlacementLabel(ad.placement)} · {ad.startsAt || 'ไม่ระบุ'} ถึง {ad.endsAt || 'ไม่ระบุ'}</p>
-                  <p className="text-xs text-white/40 truncate mt-1">{ad.targetUrl}</p>
+                  <p className="text-sm text-gray-600">{ad.advertiser}</p>
+                  <p className="text-xs text-gray-500 mt-1">{getPlacementLabel(ad.placement)} · {ad.startsAt || 'ไม่ระบุ'} ถึง {ad.endsAt || 'ไม่ระบุ'}</p>
+                  <p className="text-xs text-gray-400 truncate mt-1">{ad.targetUrl}</p>
                 </div>
 
                 <div className="flex sm:flex-col gap-2 sm:min-w-[120px]">
@@ -304,8 +306,8 @@ export default function AdminAds() {
 function StatCard({ label, value }) {
   return (
     <div className="card p-4">
-      <p className="text-xs text-white/40">{label}</p>
-      <p className="text-xl font-bold text-white mt-1">{value}</p>
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-xl font-bold text-gray-900 mt-1">{value}</p>
     </div>
   )
 }
@@ -313,7 +315,7 @@ function StatCard({ label, value }) {
 function FormField({ label, error = '', children }) {
   return (
     <label className="block">
-      <span className="block text-xs font-semibold text-white/60 mb-1">{label}</span>
+      <span className="block text-xs font-semibold text-gray-700 mb-1">{label}</span>
       {children}
       {error && <span className="text-xs text-red-500 mt-1 block">{error}</span>}
     </label>
@@ -331,9 +333,9 @@ function StatusBadge({ status }) {
 
 function MiniMetric({ label, value }) {
   return (
-    <div className="rounded-lg bg-white/5 px-3 py-2">
-      <p className="text-xs text-white/40">{label}</p>
-      <p className="text-sm font-semibold text-white/90">{value}</p>
+    <div className="rounded-lg bg-gray-50 px-3 py-2">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-sm font-semibold text-gray-900">{value}</p>
     </div>
   )
 }

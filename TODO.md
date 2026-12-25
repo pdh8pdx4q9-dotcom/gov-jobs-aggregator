@@ -607,3 +607,18 @@ Pagination (`page`/`limit` on `GET /api/jobs`) and CORS allowlist are both one-f
 - [ ] **Rate limiting บน admin login** — `npm install express-rate-limit` + `limiter = rateLimit({ windowMs: 15*60*1000, max: 10 })` ใส่บน `POST /admin/login` route เพราะ admin password ปัจจุบัน brute-force ได้ไม่จำกัด
 - [ ] **เพิ่ม `pool.on('error')` handler** — เพิ่ม `pool.on('error', (err) => console.error('pg pool error', err))` ใน `server/index.js` และ `server/govJobIntelligence.js` เพื่อ prevent unhandled rejection crash เมื่อ PostgreSQL connection drop ระหว่าง production traffic
 - [ ] **เพิ่ม `public/robots.txt` และ `public/sitemap.xml`** — `robots.txt` ยังไม่มีเลย (confirmed via `ls public/`) เพิ่ม Disallow: /admin, Allow: / และ sitemap พร้อม job-detail URLs ที่ map จาก `jobs.slug` — นี่คือ SEO lever หลักของ jobs aggregator
+
+## 🔔 Feature Backlog — 2026-07-07 (Run 3)
+
+- [ ] **LINE Notify job alert subscription** — เพิ่ม `POST /api/notify/subscribe { lineToken, categories[], agencies[] }` ที่เก็บลง `notification_subscriptions` table แล้ว crawler รัน query เปรียบเทียบ new jobs กับ subscription criteria ทุกครั้งที่ crawl เสร็จ แล้ว push แจ้งผ่าน LINE Notify API — เป็น acquisition channel ที่สำคัญเพราะ Thai job seekers ใช้ LINE เป็นหลัก
+- [ ] **Job comparison table** — เพิ่มปุ่ม "เปรียบเทียบ" บน job card ที่ let user เลือก 2-4 งานแล้วเปิด modal side-by-side table แสดง agency, salary, requirements, deadline — ใช้ `selectedForCompare: string[]` state ใน `App.jsx` โดยไม่ต้อง backend เพิ่ม เป็น conversion tool สำหรับ job seeker ที่สมัครหลายงานพร้อมกัน
+- [ ] **PWA `manifest.json`** — เพิ่ม `public/manifest.json` (name, short_name, icons, start_url, display=standalone, theme_color) + `<link rel="manifest">` ใน `index.html` เพื่อให้ user ติดตั้งแอปไว้บน homescreen มือถือ — job seekers check หางานราชการบ่อย การมี icon บน homescreen เพิ่ม return visit ได้มาก
+- [ ] **Job expired auto-archive** — เพิ่ม cron ใน crawler ที่รัน `UPDATE jobs SET is_active=false WHERE deadline < NOW()` ทุกวัน เพราะปัจจุบัน jobs ที่หมดเขตยังแสดงในผลค้นหา (frontend filter ด้วยสีแดงเท่านั้น) การ archive server-side จะลดขนาด response และเพิ่มความเชื่อถือของ search results
+
+## 📬 Job Alerts & Engagement — 2026-07-07 (Run 4)
+
+- [ ] **Email job alert subscription** — เพิ่ม `POST /api/alerts` ที่รับ `{ email, keywords[], departments[], salaryMin }` เก็บลง `job_alerts` table แล้ว cron job รายวัน query `GET /api/jobs` ด้วย filters นั้นแล้ว email ผลด้วย Nodemailer — เป็น retention mechanism หลักที่ทำให้ user กลับมาผ่าน email แทน direct visit
+- [ ] **Job duplicate detection** — เพิ่ม unique constraint บน `(title, department, open_date)` ใน jobs table และ upsert logic ใน scraper เพื่อป้องกัน duplicate listings ที่ทำให้ `/api/jobs` count พองและ user เห็นประกาศซ้ำ — scraper ปัจจุบัน insert ทุกครั้งโดยไม่ check
+- [ ] **Admin analytics dashboard** — เพิ่มหน้า `/admin/stats` ที่แสดง: จำนวนงานใหม่ต่อวัน (line chart), top 10 departments ที่มีงานมากสุด (bar chart), search keywords ยอดนิยม (ถ้า log ไว้) — ใช้ข้อมูลใน DB ที่มีอยู่แล้ว ไม่ต้อง external analytics
+- [ ] **Job detail permalink page** — ปัจจุบัน jobs แสดงเป็น card list เท่านั้น เพิ่ม `/jobs/:id` route ใน React ที่ fetch job detail จาก `GET /api/jobs/:id` พร้อม OG meta tags เพื่อให้ share link ของงานชิ้นเดียวได้ — สำคัญสำหรับ SEO และ sharing ใน LINE/Facebook
+- [ ] **Salary range filter** — เพิ่ม `salary_min` / `salary_max` columns ในตาราง jobs (scrape จากประกาศถ้ามี) + slider filter ใน UI เพื่อให้ filter งานตามเงินเดือนได้ — เป็น top-3 criteria ที่คนหางานรัฐใช้ตัดสินใจ ปัจจุบัน UI filter มีแค่ department กับ keyword

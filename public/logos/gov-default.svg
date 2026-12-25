@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <circle cx="60" cy="60" r="56" fill="#003f87" stroke="#f5a623" stroke-width="4"/>
+  <circle cx="60" cy="60" r="47" fill="none" stroke="#93c5fd" stroke-width="1.5"/>
+  <polygon points="60,22 86,40 34,40" fill="#f5a623"/>
+  <rect x="38" y="42" width="44" height="5" fill="#fde68a"/>
+  <rect x="42" y="49" width="6" height="24" fill="#ffffff"/>
+  <rect x="57" y="49" width="6" height="24" fill="#ffffff"/>
+  <rect x="72" y="49" width="6" height="24" fill="#ffffff"/>
+  <rect x="36" y="74" width="48" height="6" rx="2" fill="#f5a623"/>
+  <rect x="28" y="89" width="64" height="16" rx="8" fill="#f5a623"/>
+  <text x="60" y="100.5" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="800" fill="#002b5e">ราชการไทย</text>
+</svg>

@@ -27,6 +27,16 @@ export const SOURCES = [
     description: 'ระบบสอบแข่งขันเพื่อบรรจุข้าราชการพลเรือนสามัญ',
     url: 'https://job.ocsc.go.th/',
     logo: '🏛️',
+    logoUrl: '/logos/ocsc.svg',
+    category: 'central',
+  },
+  {
+    id: 'doe',
+    name: 'กรมการจัดหางาน',
+    description: 'ข่าวประกาศรับสมัครงานราชการและพนักงานราชการ กระทรวงแรงงาน',
+    url: 'https://www.doe.go.th/prd/main',
+    logo: '🏢',
+    logoUrl: '/logos/doe.svg',
     category: 'central',
   },
   {
@@ -35,6 +45,16 @@ export const SOURCES = [
     description: 'ตำแหน่งปลัดอำเภอ นายอำเภอ ฝ่ายปกครอง',
     url: 'https://www.dopa.go.th/',
     logo: '🗺️',
+    logoUrl: '/logos/dopa.svg',
+    category: 'central',
+  },
+  {
+    id: 'moac',
+    name: 'กระทรวงเกษตรและสหกรณ์',
+    description: 'ประกาศรับสมัครสอบแข่งขันและพนักงานราชการสังกัดกระทรวงเกษตรฯ',
+    url: 'https://www.moac.go.th/',
+    logo: '🌾',
+    logoUrl: '/logos/moac.svg',
     category: 'central',
   },
   {
@@ -43,23 +63,26 @@ export const SOURCES = [
     description: 'งานราชการท้องถิ่น อบต. เทศบาล อบจ.',
     url: 'https://www.dla.go.th/',
     logo: '🏘️',
+    logoUrl: '/logos/dla.svg',
     category: 'local',
   },
   {
-    id: 'thaijobsgov',
-    name: 'Thai Jobs Gov',
-    description: 'รวมประกาศงานราชการทุกหน่วยงาน',
-    url: 'https://www.thaijobsgov.com/',
-    logo: '📋',
-    category: 'central',
+    id: 'police',
+    name: 'กองการสอบ สำนักงานตำรวจแห่งชาติ',
+    description: 'รับสมัครและสอบแข่งขันบุคคลภายนอกเข้าเป็นข้าราชการตำรวจ',
+    url: 'https://admission.edupol.org/',
+    logo: '👮',
+    logoUrl: '/logos/agencies/police-edupol-official.png',
+    category: 'police',
   },
   {
-    id: 'jobthai',
-    name: 'JobThai (งานราชการ)',
-    description: 'หางานราชการและรัฐวิสาหกิจ',
-    url: 'https://www.jobthai.com/th/jobs?category_ids=5',
-    logo: '💼',
-    category: 'central',
+    id: 'rta',
+    name: 'กองทัพบก',
+    description: 'นายทหาร ทหารสัญญาบัตร และพลอาสาสมัคร',
+    url: 'https://www.rta.mi.th/',
+    logo: '🎖️',
+    logoUrl: '/logos/rta.svg',
+    category: 'police',
   },
   {
     id: 'pea',
@@ -67,6 +90,7 @@ export const SOURCES = [
     description: 'สมัครงานรัฐวิสาหกิจด้านพลังงาน',
     url: 'https://www.pea.co.th/career',
     logo: '⚡',
+    logoUrl: '/logos/pea.svg',
     category: 'soe',
   },
   {
@@ -75,6 +99,7 @@ export const SOURCES = [
     description: 'งานวิศวกรรมไฟฟ้าและช่างเทคนิค',
     url: 'https://www.mea.or.th/career',
     logo: '💡',
+    logoUrl: '/logos/mea.svg',
     category: 'soe',
   },
   {
@@ -83,6 +108,7 @@ export const SOURCES = [
     description: 'งานสื่อสารมวลชนสาธารณะ',
     url: 'https://www.thaipbs.or.th/career',
     logo: '📺',
+    logoUrl: '/logos/tpbs.svg',
     category: 'soe',
   },
   {
@@ -91,15 +117,17 @@ export const SOURCES = [
     description: 'แพทย์ พยาบาล นักวิทย์สุขภาพ',
     url: 'https://www.moph.go.th/',
     logo: '🏥',
+    logoUrl: '/logos/moph.svg',
     category: 'hospital',
   },
   {
-    id: 'rta',
-    name: 'กองทัพบก',
-    description: 'นายทหาร ทหารสัญญาบัตร และพลอาสาสมัคร',
-    url: 'https://www.rta.mi.th/',
-    logo: '🎖️',
-    category: 'police',
+    id: 'coj',
+    name: 'สำนักงานศาลยุติธรรม',
+    description: 'ประกาศรับสมัครสอบคัดเลือกข้าราชการตุลาการและข้าราชการศาลยุติธรรม',
+    url: 'https://op.coj.go.th/',
+    logo: '⚖️',
+    logoUrl: '/logos/coj.svg',
+    category: 'judge',
   },
 ]
 
@@ -1108,14 +1136,17 @@ export const JOBS = [
 ]
 
 export function getDaysLeft(deadlineStr) {
+  if (!deadlineStr) return null
   const today = new Date()
   const deadline = new Date(deadlineStr)
+  if (Number.isNaN(deadline.getTime())) return null
   const diff = Math.ceil((deadline - today) / (1000 * 60 * 60 * 24))
   return diff
 }
 
 export function getStatus(deadlineStr) {
   const days = getDaysLeft(deadlineStr)
+  if (days === null) return 'open'
   if (days < 0) return 'closed'
   if (days <= 7) return 'soon'
   return 'open'

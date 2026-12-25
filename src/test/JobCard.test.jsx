@@ -132,4 +132,30 @@ describe('JobCard', () => {
     fireEvent.click(screen.getByTitle('เพิ่มใน Wishlist'))
     expect(onToggle).toHaveBeenCalledWith(1)
   })
+
+  it('renders official agency logo such as Royal Thai Police exam logo', () => {
+    renderCard({
+      job: {
+        ...mockJob,
+        title: 'รับสมัครและสอบแข่งขันบุคคลภายนอกเข้าเป็นข้าราชการตำรวจ',
+        department: 'กองการสอบ สำนักงานตำรวจแห่งชาติ',
+        category: 'police',
+      },
+    })
+    const logoImg = screen.getByRole('img', { name: /โลโก้ กองการสอบ สำนักงานตำรวจแห่งชาติ/ })
+    expect(logoImg).toHaveAttribute('src', expect.stringContaining('police-edupol-official.png'))
+  })
+
+  it('hides null and literal "null" field values as empty strings instead of printing null', () => {
+    const { container } = renderCard({
+      job: {
+        ...mockJob,
+        location: 'null',
+        salary: null,
+        education: 'undefined',
+      },
+    })
+    expect(container.textContent).not.toContain('null')
+    expect(container.textContent).not.toContain('undefined')
+  })
 })

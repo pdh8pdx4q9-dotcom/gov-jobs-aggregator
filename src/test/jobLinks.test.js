@@ -7,10 +7,13 @@ const require = createRequire(import.meta.url)
 const { resolveCanonicalApplyUrl } = require('../../server/jobLinks')
 
 describe('jobLinks', () => {
-  it('accepts only http and https URLs', () => {
+  it('accepts only http and https URLs and blocks competitor domains', () => {
     expect(sanitizeExternalUrl(' https://example.com/apply ')).toBe('https://example.com/apply')
     expect(sanitizeExternalUrl('javascript:alert(1)')).toBe('')
     expect(sanitizeExternalUrl('/relative/path')).toBe('')
+    expect(sanitizeExternalUrl('https://www.ratchakarnjobs.com/job/1')).toBe('')
+    expect(sanitizeExternalUrl('https://www.jobthai.com/th/jobs')).toBe('')
+    expect(sanitizeExternalUrl('https://www.thaijobsgov.com/')).toBe('')
   })
 
   it('falls back to official source URL when direct link is missing or unsafe', () => {

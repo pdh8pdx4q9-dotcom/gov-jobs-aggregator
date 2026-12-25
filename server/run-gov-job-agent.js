@@ -5,19 +5,23 @@ const { loadSourcesFromFile, runIntelligenceAgent } = require('./govJobIntellige
 
 function parseAgentOptions(argv = process.argv, env = process.env) {
   const preflight = argv.includes('--preflight')
+  const production = argv.includes('--production')
   const dryRun = preflight || argv.includes('--dry-run')
-  const strict = preflight || argv.includes('--strict') || env.JOB_SOURCES_STRICT === '1'
+  const strict = preflight || production || argv.includes('--strict') || env.JOB_SOURCES_STRICT === '1'
+  const continueOnError = production || argv.includes('--continue-on-error')
   const sourcesFlagIndex = argv.indexOf('--sources')
   const sourcesFlagValue = argv[sourcesFlagIndex + 1]
   const sourcesFile = sourcesFlagIndex >= 0
     ? sourcesFlagValue
-    : env.JOB_SOURCES_FILE || (preflight ? 'job-sources.production.json' : undefined)
+    : env.JOB_SOURCES_FILE || ((preflight || production) ? 'job-sources.production.json' : undefined)
   const missingSourcesFlagValue = sourcesFlagIndex >= 0 && (!sourcesFlagValue || sourcesFlagValue.startsWith('--'))
 
   return {
     dryRun,
     preflight,
+    production,
     strict,
+    continueOnError,
     sourcesFile,
     missingSourcesFlagValue,
   }
@@ -40,11 +44,16 @@ async function main({ argv = process.argv, env = process.env } = {}) {
 
   try {
     const sources = options.sourcesFile
-      ? await loadSourcesFromFile(path.resolve(process.cwd(), options.sourcesFile), {
+      ? await loadSourcesFromFile(path.resolve(__dirname, options.sourcesFile), {
         strict: options.strict || !options.dryRun,
       })
       : undefined
-    const summary = await runIntelligenceAgent({ pool, dryRun: options.dryRun, sources })
+    const summary = await runIntelligenceAgent({
+      pool,
+      dryRun: options.dryRun,
+      continueOnError: options.continueOnError,
+      sources,
+    })
     return {
       ...summary,
       preflight: options.preflight,

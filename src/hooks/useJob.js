@@ -1,21 +1,33 @@
 import { useEffect, useState } from 'react'
 import { JOBS } from '../data/jobs'
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { getLiveApiBase, getStaticDataUrl } from '../utils/apiConfig'
+import { cleanField } from '../utils/formatField'
 
 export function normalizeJob(job) {
   if (!job) return null
 
+  const rawId = String(job.id ?? '')
+  const normalizedId = /^\d+$/.test(rawId) ? Number(rawId) : rawId
+
   return {
     ...job,
-    id: Number(job.id),
+    id: normalizedId,
+    title: cleanField(job.title),
+    department: cleanField(job.department),
+    ministry: cleanField(job.ministry),
+    location: cleanField(job.location),
+    salary: cleanField(job.salary),
+    education: cleanField(job.education),
+    type: cleanField(job.type),
+    source: cleanField(job.source),
+    requirements: cleanField(job.requirements),
     positions: Number(job.positions) || 0,
     tags: Array.isArray(job.tags)
-      ? job.tags
+      ? job.tags.map(cleanField).filter(Boolean)
       : typeof job.tags === 'string' && job.tags.trim()
-        ? job.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+        ? job.tags.split(',').map(tag => cleanField(tag)).filter(Boolean)
         : [],
-    url: typeof job.url === 'string' ? job.url.trim() : '',
+    url: typeof job.url === 'string' ? cleanField(job.url) : '',
   }
 }
 
@@ -31,17 +43,48 @@ export function useJob(id) {
 
     if (!hasId) return undefined
 
-    const fallbackJob = normalizeJob(JOBS.find(item => item.id === Number(id)))
+    const fallbackJob = normalizeJob(JOBS.find(item => String(item.id) === String(id)))
     setLoading(true)
 
-    fetch(`${API_BASE}/api/jobs/${id}`, { signal: AbortSignal.timeout(3000) })
-      .then(response => {
-        if (!response.ok) throw new Error('API error')
-        return response.json()
-      })
-      .then(data => {
+    const apiBase = getLiveApiBase()
+
+    async function loadFromStaticSnapshots() {
+      const targetFile = String(id).startsWith('arch-') ? 'archived-jobs.json' : 'live-jobs.json'
+      const snapResp = await fetch(getStaticDataUrl(targetFile), { signal: AbortSignal.timeout(3500) })
+      if (snapResp.ok) {
+        const snap = await snapResp.json()
+        const matched = Array.isArray(snap?.jobs)
+          ? snap.jobs.find(item => String(item.id) === String(id))
+          : null
+        if (matched) return normalizeJob(matched)
+      }
+      if (targetFile !== 'archived-jobs.json') {
+        const archResp = await fetch(getStaticDataUrl('archived-jobs.json'), { signal: AbortSignal.timeout(3000) })
+        if (archResp.ok) {
+          const arch = await archResp.json()
+          const matchedArch = Array.isArray(arch?.jobs)
+            ? arch.jobs.find(item => String(item.id) === String(id) || String(item.id) === `arch-${id}`)
+            : null
+          if (matchedArch) return normalizeJob(matchedArch)
+        }
+      }
+      throw new Error('Not found in static snapshot')
+    }
+
+    const loadPromise = apiBase
+      ? fetch(`${apiBase}/api/jobs/${id}`, { signal: AbortSignal.timeout(3500) })
+          .then((response) => {
+            if (!response.ok) throw new Error('API error')
+            return response.json()
+          })
+          .then((data) => normalizeJob(data))
+          .catch(() => loadFromStaticSnapshots())
+      : loadFromStaticSnapshots()
+
+    loadPromise
+      .then((loaded) => {
         if (!cancelled) {
-          setJob(normalizeJob(data))
+          setJob(loaded)
           setFromApi(true)
           setError(null)
           setLoading(false)

@@ -23,8 +23,8 @@ describe('sitemap generation', () => {
       { path: '/job/7', priority: '0.8', changefreq: 'daily', lastmod: '2026-05-26' },
     ])
 
-    expect(xml).toContain('<loc>https://upthawatchai.github.io/gov-jobs-aggregator/</loc>')
-    expect(xml).toContain('<loc>https://upthawatchai.github.io/gov-jobs-aggregator/#/job/7</loc>')
+    expect(xml).toContain('<loc>https://หางานราชการ.com/</loc>')
+    expect(xml).toContain('<loc>https://หางานราชการ.com/#/job/7</loc>')
     expect(xml).toContain('<lastmod>2026-05-26</lastmod>')
   })
 })

@@ -1,6 +1,25 @@
 const crypto = require('crypto')
 const fs = require('fs/promises')
 const path = require('path')
+const { isCompetitorUrl } = require('./jobLinks')
+const {
+  inferJobCategory,
+  resolveAndDownloadAgencyLogo,
+  resolveCuratedAgencyLogo,
+} = require('./agencyLogos')
+
+const ALLOWLISTED_OFFICIAL_GOV_HOSTS = new Set([
+  'edupol.org',
+  'admission.edupol.org',
+  'policeadmission.org',
+  'www.policeadmission.org',
+  'pea.co.th',
+  'www.pea.co.th',
+  'thaipost.co.th',
+  'www.thaipost.co.th',
+  'railway.co.th',
+  'www.railway.co.th',
+])
 
 const SOURCE_PRIORITY = {
   official_api: 1,
@@ -42,6 +61,9 @@ function validateSource(source, index = 0) {
   }
   if (officialApi && !isHttpUrl(officialApi)) {
     throw new Error(`Invalid source at index ${index}: officialApi must be an http(s) URL`)
+  }
+  if (isCompetitorUrl(baseUrl) || (officialApi && isCompetitorUrl(officialApi))) {
+    throw new Error(`Invalid source at index ${index}: competitor website "${officialApi || baseUrl}" is not allowed`)
   }
   return {
     ...source,
@@ -206,8 +228,13 @@ function isPlaceholderUrl(value = '') {
 
 function isOfficialThaiSourceUrl(value = '') {
   try {
+    if (isCompetitorUrl(value)) return false
     const hostname = new URL(normalizeWhitespace(value)).hostname.toLowerCase()
-    return hostname.endsWith('.go.th') || hostname.endsWith('.or.th')
+    return hostname.endsWith('.go.th')
+      || hostname.endsWith('.or.th')
+      || hostname.endsWith('.mi.th')
+      || hostname.endsWith('.ac.th')
+      || ALLOWLISTED_OFFICIAL_GOV_HOSTS.has(hostname)
   } catch {
     return false
   }
@@ -287,12 +314,15 @@ function titleSimilarity(a = '', b = '') {
 }
 
 function getReliability(url) {
-  const hostname = new URL(url).hostname
-  if (hostname.endsWith('.go.th')) {
+  if (isCompetitorUrl(url)) {
+    return { label: 'competitor_blocked', score: 0 }
+  }
+  const hostname = new URL(url).hostname.toLowerCase()
+  if (hostname.endsWith('.go.th') || hostname.endsWith('.mi.th') || ALLOWLISTED_OFFICIAL_GOV_HOSTS.has(hostname)) {
     return { label: 'official_government', score: 100 }
   }
-  if (hostname.endsWith('.or.th')) {
-    return { label: 'official_public_organization', score: 90 }
+  if (hostname.endsWith('.or.th') || hostname.endsWith('.ac.th')) {
+    return { label: 'official_public_organization', score: 95 }
   }
   if (hostname.includes('ocsc.go.th')) {
     return { label: 'government_agency_subdomain', score: 100 }
@@ -322,9 +352,32 @@ function buildSalary(row) {
 function normalizeUrl(value) {
   const text = normalizeWhitespace(value)
   if (!text || text === '-') return null
-  if (/^https?:\/\//i.test(text)) return text
-  if (/^[\w.-]+\.[a-z]{2,}/i.test(text)) return `https://${text}`
-  return null
+
+  // Extract URL tokens when fields contain multiple URLs (e.g. "http://doa.thaijobjob.com และ www.doa.go.th")
+  const tokens = text.split(/[\s,;|]+/).map((t) => t.trim()).filter(Boolean)
+  const candidates = []
+  for (const token of tokens) {
+    let candidate = null
+    if (/^https?:\/\//i.test(token)) {
+      candidate = token
+    } else if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?$/i.test(token)) {
+      candidate = `https://${token}`
+    }
+    if (!candidate) continue
+    try {
+      const parsed = new URL(candidate)
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !isCompetitorUrl(parsed.toString())) {
+        candidates.push(parsed.toString().replace(/\/$/, candidate.endsWith('/') ? '/' : ''))
+      }
+    } catch {
+      // ignore invalid token
+    }
+  }
+
+  if (!candidates.length) return null
+  // Prefer official .go.th / .or.th / .mi.th URL if multiple URLs were listed, or keep first valid application portal
+  const officialGov = candidates.find((u) => isOfficialThaiSourceUrl(u))
+  return officialGov || candidates[0]
 }
 
 function resolveUrl(value, baseUrl) {
@@ -349,12 +402,20 @@ function mapOcscJob(row, source) {
   const title = `${row.department} รับสมัคร${row.position || 'งานราชการ'}`
   const officialUrl = normalizeUrl(row.url) || source.baseUrl
   const reliability = getReliability(source.officialApi || source.baseUrl)
+  const category = inferJobCategory(
+    { title, department: row.department, ministry: row.ministry, officialUrl },
+    source,
+  )
+  const logoUrl = resolveCuratedAgencyLogo(
+    { title, department: row.department, ministry: row.ministry, officialUrl, rawPayload: row },
+    source,
+  )
   const job = {
     title,
     organization: row.department,
     department: row.department,
     ministry: row.ministry || row.department,
-    category: 'central',
+    category,
     region: inferRegion(province),
     location: province === 'ไม่ระบุ' ? normalizeWhitespace(row.address) || 'ไม่ระบุ' : province,
     province,
@@ -383,8 +444,10 @@ function mapOcscJob(row, source) {
     source: source.name,
     url: officialUrl,
     officialUrl,
-    applyUrl: officialUrl,
+    applyUrl: normalizeUrl(String(row.url || '').split(/[\s,;|]+/)[0]) || officialUrl,
     pdfAttachments: row.fileName ? [row.fileName] : [],
+    logoUrl: normalizeUrl(row.seal) && category !== 'police' ? normalizeUrl(row.seal) : logoUrl,
+    downloadedFiles: [],
     sourceRank: SOURCE_PRIORITY.official_api,
     sourceReliability: reliability.label,
     sourceEndpoint: source.officialApi,
@@ -410,11 +473,22 @@ function normalizeDate(value) {
   if (!text) return null
   const isoMatch = text.match(/\d{4}-\d{2}-\d{2}/)
   if (isoMatch) return isoMatch[0]
-  const slashMatch = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/)
-  if (!slashMatch) return text
-  const [, day, month, rawYear] = slashMatch
-  const year = Number(rawYear) > 2400 ? Number(rawYear) - 543 : Number(rawYear)
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  const slashMatch = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)
+  if (slashMatch) {
+    const [, day, month, rawYear] = slashMatch
+    let yearNum = Number(rawYear)
+    if (rawYear.length === 2) {
+      // 2-digit Thai Buddhist Era year (e.g. 69 -> 2569 -> 2026)
+      yearNum = (yearNum >= 40 ? 2500 + yearNum : 2000 + yearNum)
+    }
+    const year = yearNum > 2400 ? yearNum - 543 : yearNum
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  }
+  const parsed = new Date(text)
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10)
+  }
+  return null
 }
 
 function normalizeTags(value) {
@@ -487,6 +561,37 @@ function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
 
 function parseHtmlJobItems(html = '') {
   const text = String(html)
+
+  // 1. Edupol (กองการสอบ สำนักงานตำรวจแห่งชาติ) news-table announcements
+  const newsTableMatch = text.match(/<tbody\b[^>]*id=["']newsTableBody["'][^>]*>([\s\S]*?)<\/tbody>/i)
+    || text.match(/<table\b[^>]*class=["'][^"']*\bnews-table\b[^"']*["'][^>]*>[\s\S]*?<tbody[^>]*>([\s\S]*?)<\/tbody>/i)
+  if (newsTableMatch) {
+    const rows = [...newsTableMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+    const seenTable = new Set()
+    const parsedRows = []
+    for (const rowMatch of rows) {
+      const cells = [...rowMatch[1].matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)]
+      if (cells.length < 2) continue
+      const titleText = stripHtml(cells[0][2])
+      const dateCell = cells.find((c) => /\bnews-date\b/i.test(c[1]))
+      const publishedAt = dateCell ? stripHtml(dateCell[2]) : ''
+      const anchorMatch = rowMatch[1].match(/<a\b([^>]*)>([\s\S]*?)<\/a>/i)
+      const href = anchorMatch ? getHtmlAttributeValue(anchorMatch[1], 'href') : ''
+      const key = `${titleText}|${href}`
+      if (!titleText || !href || seenTable.has(key)) continue
+      seenTable.add(key)
+      parsedRows.push({
+        title: titleText,
+        link: href,
+        description: titleText,
+        publishedAt,
+        category: 'police',
+      })
+    }
+    if (parsedRows.length) return parsedRows
+  }
+
+  // 2. DOE-style .rst-newsandhot-post cards
   const postBlocks = [...text.matchAll(/<div\b[^>]*class=["'][^"']*\brst-newsandhot-post\b[^"']*["'][^>]*>([\s\S]*?)(?=<div\b[^>]*class=["'][^"']*\brst-newsandhot-post\b|<div\b[^>]*class=["'][^"']*\bdoe-pagination\b|<\/div>\s*<\/div>\s*<\/div>\s*<!--|$)/gi)]
     .map((match) => match[1])
   const scopedHtml = postBlocks.length ? postBlocks.join('\n') : text
@@ -536,12 +641,20 @@ function mapRssJob(row, source) {
   const posted = normalizeDate(row.publishedAt)
   const reliability = getReliability(source.officialApi || source.baseUrl)
   const recordSeed = row.guid || row.link || `${title}|${posted || ''}`
+  const category = inferJobCategory(
+    { title, department: organization, ministry: source.ministry, officialUrl, category: row.category },
+    source,
+  )
+  const logoUrl = resolveCuratedAgencyLogo(
+    { title, department: organization, ministry: source.ministry, officialUrl },
+    source,
+  )
   const job = {
     title,
     organization,
     department: organization,
     ministry: normalizeWhitespace(source.ministry || organization),
-    category: normalizeWhitespace(row.category || 'central'),
+    category,
     region: 'national',
     location: 'ไม่ระบุ',
     province: 'ไม่ระบุ',
@@ -561,6 +674,8 @@ function mapRssJob(row, source) {
     officialUrl,
     applyUrl: officialUrl,
     pdfAttachments: /\.pdf($|\?)/i.test(officialUrl) ? [officialUrl] : [],
+    logoUrl,
+    downloadedFiles: [],
     sourceRank: SOURCE_PRIORITY.rss_feed,
     sourceReliability: reliability.label,
     sourceEndpoint: source.officialApi || source.baseUrl,
@@ -582,12 +697,20 @@ function mapHtmlJob(row, source) {
   const reliability = getReliability(source.officialApi || source.baseUrl)
   const recordSeed = row.id || row.link || `${title}|${posted || ''}`
   const pdfAttachments = /\.pdf($|\?)/i.test(officialUrl) ? [officialUrl] : []
+  const category = inferJobCategory(
+    { title, department: organization, ministry: source.ministry, officialUrl, category: row.category },
+    source,
+  )
+  const logoUrl = resolveCuratedAgencyLogo(
+    { title, department: organization, ministry: source.ministry, officialUrl },
+    source,
+  )
   const job = {
     title,
     organization,
     department: organization,
     ministry: normalizeWhitespace(source.ministry || organization),
-    category: normalizeWhitespace(row.category || 'central'),
+    category,
     region: 'national',
     location: 'ไม่ระบุ',
     province: 'ไม่ระบุ',
@@ -607,6 +730,8 @@ function mapHtmlJob(row, source) {
     officialUrl,
     applyUrl: officialUrl,
     pdfAttachments,
+    logoUrl,
+    downloadedFiles: [],
     sourceRank: SOURCE_PRIORITY.html_page,
     sourceReliability: reliability.label,
     sourceEndpoint: source.officialApi || source.baseUrl,
@@ -630,12 +755,20 @@ function mapStandardJsonJob(row, source) {
   const employmentType = normalizeWhitespace(getFirstValue(row, ['employmentType', 'type', 'jobType'], 'ไม่ระบุ'))
   const reliability = getReliability(source.officialApi || source.baseUrl)
   const rawPositions = getFirstValue(row, ['positions', 'positionAmount', 'vacancy', 'vacancies'], 1)
+  const category = inferJobCategory(
+    { title, department: organization, ministry: getFirstValue(row, ['ministry', 'parentAgency'], organization), officialUrl, category: getFirstValue(row, ['category'], '') },
+    source,
+  )
+  const logoUrl = resolveCuratedAgencyLogo(
+    { title, department: organization, ministry: getFirstValue(row, ['ministry', 'parentAgency'], organization), officialUrl, logoUrl: getFirstValue(row, ['logoUrl', 'logo_url', 'seal'], '') },
+    source,
+  )
   const job = {
     title,
     organization,
     department: organization,
     ministry: normalizeWhitespace(getFirstValue(row, ['ministry', 'parentAgency'], organization)),
-    category: normalizeWhitespace(getFirstValue(row, ['category'], 'central')),
+    category,
     region: inferRegion(province),
     location: province === 'ไม่ระบุ' ? address || 'ไม่ระบุ' : province,
     province,
@@ -655,6 +788,8 @@ function mapStandardJsonJob(row, source) {
     officialUrl,
     applyUrl: normalizeUrl(getFirstValue(row, ['applyUrl', 'apply_url'], officialUrl)) || officialUrl,
     pdfAttachments: normalizeTags(getFirstValue(row, ['pdfAttachments', 'attachments', 'files'], [])),
+    logoUrl,
+    downloadedFiles: [],
     sourceRank: SOURCE_PRIORITY.structured_json,
     sourceReliability: reliability.label,
     sourceEndpoint: source.officialApi || source.baseUrl,
@@ -784,6 +919,8 @@ async function ensureIntelligenceSchema(pool) {
   await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS source_record_id TEXT`)
   await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS content_hash TEXT`)
   await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS raw_payload JSONB`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS logo_url TEXT`)
+  await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS downloaded_files TEXT[]`)
   await pool.query(`ALTER TABLE IF EXISTS jobs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`)
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_jobs_content_hash ON jobs(content_hash)`)
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_jobs_source_record ON jobs(source, source_record_id)`)
@@ -911,6 +1048,8 @@ async function upsertJob(pool, job) {
     job.sourceRecordId,
     job.contentHash,
     job.rawPayload,
+    job.logoUrl || null,
+    job.downloadedFiles || [],
   ]
 
   if (matched) {
@@ -923,8 +1062,9 @@ async function upsertJob(pool, job) {
            qualification = $22, contact_information = $23, official_url = $24,
            pdf_attachments = $25, source_rank = $26, source_reliability = $27,
            source_endpoint = $28, source_record_id = $29, content_hash = $30,
-           raw_payload = $31, updated_at = NOW()
-       WHERE id = $32`,
+           raw_payload = $31, logo_url = COALESCE($32, logo_url), downloaded_files = $33,
+           updated_at = NOW()
+       WHERE id = $34`,
       [...values, matched.id],
     )
     return { action: 'updated', id: matched.id }
@@ -935,18 +1075,47 @@ async function upsertJob(pool, job) {
       (title, department, ministry, category, region, location, salary, positions, deadline, posted,
        requirements, education, type, source, url, apply_url, tags, hot, organization, province,
        employment_type, qualification, contact_information, official_url, pdf_attachments,
-       source_rank, source_reliability, source_endpoint, source_record_id, content_hash, raw_payload)
+       source_rank, source_reliability, source_endpoint, source_record_id, content_hash, raw_payload,
+       logo_url, downloaded_files)
      VALUES
       ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-       $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
+       $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31,
+       $32, $33)
      RETURNING id`,
     values,
   )
   return { action: 'inserted', id: inserted.rows[0].id }
 }
 
-async function ingestSource({ pool, source, dryRun = false, artifactsDir, captureFailureArtifact = createParserFailureArtifact }) {
+async function saveDownloadedSourceSnapshot({
+  source,
+  responseText,
+  parser,
+  downloadsDir = path.resolve(__dirname, 'downloads', 'sources'),
+  now = new Date(),
+  fsApi = fs,
+} = {}) {
+  const dateFolder = now.toISOString().slice(0, 10)
+  const ext = parser.responseType === 'json' ? 'json' : parser.priorityType === 'rss_feed' ? 'xml' : 'html'
+  const dir = path.join(downloadsDir, dateFolder)
+  await fsApi.mkdir(dir, { recursive: true })
+  const filename = `${sanitizeArtifactPart(source.name)}.${ext}`
+  const filePath = path.join(dir, filename)
+  await fsApi.writeFile(filePath, responseText, 'utf8')
+  return filePath
+}
+
+async function ingestSource({
+  pool,
+  source,
+  dryRun = false,
+  downloadAssets = !dryRun,
+  artifactsDir,
+  downloadsDir,
+  logoCache = new Map(),
+  captureFailureArtifact = createParserFailureArtifact,
+}) {
   const parser = getSourceParser(source)
   if (!parser) throw new Error(`Unsupported source parser "${source.parser}" for ${source.name}`)
 
@@ -1004,6 +1173,31 @@ async function ingestSource({ pool, source, dryRun = false, artifactsDir, captur
   const rows = parser.getRows(payload)
   const schema = buildResponseSchema(payload)
   const jobs = rows.map((row) => parser.mapRow(row, source))
+  let downloadedSnapshotPath = null
+
+  if (!dryRun && downloadAssets) {
+    try {
+      downloadedSnapshotPath = await saveDownloadedSourceSnapshot({
+        source,
+        responseText,
+        parser,
+        downloadsDir,
+      })
+    } catch {
+      downloadedSnapshotPath = null
+    }
+
+    for (const job of jobs) {
+      job.logoUrl = await resolveAndDownloadAgencyLogo(job, source, {
+        downloadLogos: true,
+        cache: logoCache,
+      })
+      if (downloadedSnapshotPath) {
+        job.downloadedFiles = [downloadedSnapshotPath]
+      }
+    }
+  }
+
   const summary = {
     source: source.name,
     endpoint: discovery.endpoint,
@@ -1015,6 +1209,7 @@ async function ingestSource({ pool, source, dryRun = false, artifactsDir, captur
     updated: 0,
     duplicates: 0,
     failed: 0,
+    downloadedSnapshotPath,
     sampleJobs: jobs.slice(0, 5).map((job) => ({
       title: job.title,
       organization: job.organization,
@@ -1024,6 +1219,7 @@ async function ingestSource({ pool, source, dryRun = false, artifactsDir, captur
       deadline: job.deadline,
       officialUrl: job.officialUrl,
       pdfAttachments: job.pdfAttachments,
+      logoUrl: job.logoUrl,
       contentHash: job.contentHash,
     })),
   }
@@ -1079,10 +1275,32 @@ async function ingestSource({ pool, source, dryRun = false, artifactsDir, captur
   }
 }
 
-async function runIntelligenceAgent({ pool, dryRun = false, sources = DEFAULT_SOURCES } = {}) {
+async function runIntelligenceAgent({
+  pool,
+  dryRun = false,
+  downloadAssets = !dryRun,
+  continueOnError = false,
+  sources = DEFAULT_SOURCES,
+} = {}) {
   const results = []
+  const logoCache = new Map()
   for (const source of sources) {
-    results.push(await ingestSource({ pool, source, dryRun }))
+    try {
+      results.push(await ingestSource({ pool, source, dryRun, downloadAssets, logoCache }))
+    } catch (error) {
+      if (!continueOnError) throw error
+      results.push({
+        source: source.name,
+        endpoint: source.officialApi || source.baseUrl,
+        status: 'failed',
+        error: error.message,
+        discovered: 0,
+        inserted: 0,
+        updated: 0,
+        duplicates: 0,
+        failed: 1,
+      })
+    }
   }
   return {
     generatedAt: new Date().toISOString(),

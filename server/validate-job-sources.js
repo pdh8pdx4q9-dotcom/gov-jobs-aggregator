@@ -1,5 +1,5 @@
 const path = require('path')
-const { loadSourcesFromFile } = require('./govJobIntelligence')
+const { isOfficialThaiSourceUrl, loadSourcesFromFile } = require('./govJobIntelligence')
 
 function parseSourcesFile(argv = process.argv, env = process.env) {
   const sourcesFlagIndex = argv.indexOf('--sources')
@@ -99,7 +99,7 @@ function buildSourceReadinessReport(sources, { strict = false } = {}) {
     endpointHosts: uniqueEndpointHosts,
     checks: {
       strictValidation: strict,
-      officialEndpointDomains: uniqueEndpointHosts.every((host) => host.endsWith('.go.th') || host.endsWith('.or.th')),
+      officialEndpointDomains: uniqueEndpointHosts.every((host) => isOfficialThaiSourceUrl(`https://${host}`)),
       parserFamilies: Object.keys(parserCounts).sort(),
       requiresManualReview: manualReview.length > 0,
     },

@@ -28,6 +28,16 @@ const {
   summarizeSources,
 } = require('../../server/validate-job-sources')
 const { parseAgentOptions } = require('../../server/run-gov-job-agent')
+const {
+  computeNextMorningRun,
+  getZonedDateParts,
+  parseScheduleTime,
+} = require('../../server/scheduler')
+const {
+  inferJobCategory,
+  resolveAndDownloadAgencyLogo,
+  resolveCuratedAgencyLogo,
+} = require('../../server/agencyLogos')
 const productionSourceCatalog = require('../../server/job-sources.production.json')
 
 const source = {
@@ -333,7 +343,7 @@ describe('government job intelligence helpers', () => {
   it('keeps the production source catalog strict-safe', () => {
     const sources = validateSourceCatalog(productionSourceCatalog.sources, { strict: true })
 
-    expect(sources).toHaveLength(3)
+    expect(sources).toHaveLength(6)
     expect(sources[0]).toMatchObject({
       name: 'JOB OCSC',
       baseUrl: 'https://job.ocsc.go.th',
@@ -341,16 +351,32 @@ describe('government job intelligence helpers', () => {
       parser: 'ocsc_api',
     })
     expect(sources[1]).toMatchObject({
+      name: 'Royal Thai Police Education Bureau Admission',
+      baseUrl: 'https://admission.edupol.org',
+      officialApi: 'https://admission.edupol.org/',
+      parser: 'html_job_list',
+    })
+    expect(sources[2]).toMatchObject({
       name: 'DOE Samut Sakhon Recruitment News',
       baseUrl: 'https://www.doe.go.th/prd/samutsakhon',
       officialApi: 'https://www.doe.go.th/prd/samutsakhon/news/param/site/156/cat/8/sub/0/pull/category/view/list-label',
       parser: 'html_job_list',
     })
-    expect(sources[2]).toMatchObject({
+    expect(sources[3]).toMatchObject({
       name: 'DOE Main Recruitment News',
       baseUrl: 'https://www.doe.go.th/prd/main',
       officialApi: 'https://www.doe.go.th/prd/main/news/param/site/1/cat/8/sub/0/pull/category/view/list-label',
       parser: 'html_job_list',
+    })
+    expect(sources[4]).toMatchObject({
+      name: 'MOAC Recruitment News RSS',
+      baseUrl: 'https://www.moac.go.th',
+      parser: 'rss_jobs',
+    })
+    expect(sources[5]).toMatchObject({
+      name: 'DWR Recruitment News RSS',
+      baseUrl: 'https://dwr.go.th',
+      parser: 'rss_jobs',
     })
   })
 
@@ -371,25 +397,45 @@ describe('government job intelligence helpers', () => {
     const report = buildSourceReadinessReport(sources, { strict: true })
 
     expect(report.status).toBe('ready_with_warnings')
-    expect(report.sourceCount).toBe(3)
-    expect(report.endpointHosts).toEqual(['jobapp.ocsc.go.th', 'www.doe.go.th'])
+    expect(report.sourceCount).toBe(6)
+    expect(report.endpointHosts).toEqual([
+      'jobapp.ocsc.go.th',
+      'admission.edupol.org',
+      'www.doe.go.th',
+      'www.moac.go.th',
+      'dwr.go.th',
+    ])
     expect(report.checks).toMatchObject({
       strictValidation: true,
       officialEndpointDomains: true,
-      parserFamilies: ['html_job_list', 'ocsc_api'],
+      parserFamilies: ['html_job_list', 'ocsc_api', 'rss_jobs'],
       requiresManualReview: true,
     })
     expect(report.warnings).toEqual([])
-    expect(report.manualReview).toEqual([
-      expect.objectContaining({
-        source: 'DOE Samut Sakhon Recruitment News',
-        code: 'html_selector_verification',
-      }),
-      expect.objectContaining({
-        source: 'DOE Main Recruitment News',
-        code: 'html_selector_verification',
-      }),
-    ])
+    expect(report.manualReview).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: 'Royal Thai Police Education Bureau Admission',
+          code: 'html_selector_verification',
+        }),
+        expect.objectContaining({
+          source: 'DOE Samut Sakhon Recruitment News',
+          code: 'html_selector_verification',
+        }),
+        expect.objectContaining({
+          source: 'DOE Main Recruitment News',
+          code: 'html_selector_verification',
+        }),
+        expect.objectContaining({
+          source: 'MOAC Recruitment News RSS',
+          code: 'feed_item_verification',
+        }),
+        expect.objectContaining({
+          source: 'DWR Recruitment News RSS',
+          code: 'feed_item_verification',
+        }),
+      ]),
+    )
   })
 
   it('flags source types that require live manual verification', () => {
@@ -740,5 +786,95 @@ describe('government job intelligence helpers', () => {
     expect(artifact.screenshotPath).toBe(artifact.rawHtmlPath)
     expect(writes.some((entry) => entry.file === artifact.rawHtmlPath && entry.content.includes('unexpected'))).toBe(true)
     expect(writes.some((entry) => entry.file === artifact.metadataPath && entry.content.includes('"missing job list"'))).toBe(true)
+  })
+
+  it('rejects competitor job aggregator domains even outside strict mode', () => {
+    expect(() => validateSource({
+      name: 'Competitor Feed',
+      baseUrl: 'https://www.ratchakarnjobs.com',
+      officialApi: 'https://www.ratchakarnjobs.com/feed',
+      parser: 'rss_jobs',
+    })).toThrow('competitor website')
+
+    expect(() => validateSource({
+      name: 'Competitor Thai IDN',
+      baseUrl: 'https://www.xn--12cr1cvbc1bv6bc.com',
+      parser: 'html_job_list',
+    })).toThrow('competitor website')
+  })
+
+  it('parses Royal Thai Police Edupol news-table announcements and assigns police logo', async () => {
+    const items = parseHtmlJobItems(`
+      <table class="news-table" id="newsTable">
+        <tbody id="newsTableBody">
+          <tr>
+            <td>ประกาศรับสมัครและสอบแข่งขันบุคคลภายนอกเข้าเป็นข้าราชการตำรวจชั้นประทวน พ.ศ. 2569</td>
+            <td class="news-date">13/11/69</td>
+            <td><a href="https://policeadmission.thaijobjob.com/202510/" class="btn-news-detail">รายละเอียด</a></td>
+          </tr>
+        </tbody>
+      </table>
+    `)
+
+    expect(items).toEqual([
+      {
+        title: 'ประกาศรับสมัครและสอบแข่งขันบุคคลภายนอกเข้าเป็นข้าราชการตำรวจชั้นประทวน พ.ศ. 2569',
+        link: 'https://policeadmission.thaijobjob.com/202510/',
+        description: 'ประกาศรับสมัครและสอบแข่งขันบุคคลภายนอกเข้าเป็นข้าราชการตำรวจชั้นประทวน พ.ศ. 2569',
+        publishedAt: '13/11/69',
+        category: 'police',
+      },
+    ])
+
+    const policeSource = productionSourceCatalog.sources[1]
+    const job = mapHtmlJob(items[0], policeSource)
+    expect(job.category).toBe('police')
+    expect(job.posted).toBe('2026-11-13')
+    expect(job.logoUrl).toBe('/logos/police.svg')
+    expect(inferJobCategory({ department: 'สำนักงานตำรวจแห่งชาติ', title: 'นายสิบตำรวจ' })).toBe('police')
+    expect(resolveCuratedAgencyLogo({ department: 'สำนักงานตำรวจแห่งชาติ', title: 'เปิดสอบตำรวจ' })).toBe('/logos/police.svg')
+
+    const downloadedLogo = await resolveAndDownloadAgencyLogo(
+      { department: 'กองการสอบ สำนักงานตำรวจแห่งชาติ', title: 'สอบตำรวจ' },
+      policeSource,
+      {
+        downloadLogos: true,
+        logosDir: '/tmp/logos',
+        fsApi: {
+          mkdir: vi.fn(async () => {}),
+          readdir: vi.fn(async () => []),
+          writeFile: vi.fn(async () => {}),
+        },
+        fetchImpl: vi.fn(async () => new Response(new Uint8Array(128), {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        })),
+      },
+    )
+    expect(downloadedLogo).toBe('/logos/agencies/police-edupol-official.png')
+  })
+
+  it('computes daily morning 07:00 Asia/Bangkok schedule accurately', () => {
+    expect(parseScheduleTime('07:00')).toEqual({ hour: 7, minute: 0, formatted: '07:00' })
+
+    // 2026-12-24 06:00 Bangkok time = 2026-12-23T23:00:00Z -> next run in 1 hour (07:00 same morning)
+    const beforeSeven = new Date('2026-12-23T23:00:00.000Z')
+    const nextSameDay = computeNextMorningRun(beforeSeven, { hour: 7, minute: 0, timeZone: 'Asia/Bangkok' })
+    expect(Math.round(nextSameDay.delayMs / 60000)).toBe(60)
+    expect(getZonedDateParts(nextSameDay.nextRunAt, 'Asia/Bangkok')).toMatchObject({
+      dateKey: '2026-12-24',
+      hour: 7,
+      minute: 0,
+    })
+
+    // 2026-12-24 08:30 Bangkok time = 2026-12-24T01:30:00Z -> next run tomorrow morning 07:00 (22h 30m)
+    const afterSeven = new Date('2026-12-24T01:30:00.000Z')
+    const nextTomorrow = computeNextMorningRun(afterSeven, { hour: 7, minute: 0, timeZone: 'Asia/Bangkok' })
+    expect(Math.round(nextTomorrow.delayMs / 60000)).toBe(22 * 60 + 30)
+    expect(getZonedDateParts(nextTomorrow.nextRunAt, 'Asia/Bangkok')).toMatchObject({
+      dateKey: '2026-12-25',
+      hour: 7,
+      minute: 0,
+    })
   })
 })

@@ -11,6 +11,18 @@ const {
   signJwt,
 } = require('./adminAuth')
 const { mapDbAd, validateAdPayload } = require('./adminAds')
+const { resolveCuratedAgencyLogo } = require('./agencyLogos')
+const { createDailyMorningScheduler } = require('./scheduler')
+const { ensureMasterSourcesSchemaAndIndexes } = require('./masterSources')
+const { isOfficialThaiSourceUrl } = require('./govJobIntelligence')
+const {
+  createArchivePool,
+  ensureArchiveSchemaAndIndexes,
+  ensureTempArchiveDatabaseExists,
+  getTempArchiveCount,
+  getTempArchivedJobById,
+  searchTempArchivedJobs,
+} = require('./archiveDb')
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -22,6 +34,43 @@ const pool = new Pool({
   user: process.env.DB_USER,
   password: process.env.DB_PASS,
 })
+
+let archivePool = createArchivePool()
+
+const dailyScheduler = createDailyMorningScheduler({ pool, archivePool })
+
+function cleanTextValue(value) {
+  if (value === null || value === undefined) return ''
+  const text = String(value).trim()
+  if (!text) return ''
+  const lower = text.toLowerCase()
+  if (lower === 'null' || lower === 'undefined' || lower === 'n/a' || text === 'ไม่ระบุ') return ''
+  return text
+}
+
+function serializeJob(row) {
+  const withUrl = withCanonicalApplyUrl(row)
+  const isArchived = Boolean(row.is_archived)
+  return {
+    ...withUrl,
+    id: isArchived ? `arch-${row.original_job_id || row.archive_id || row.id}` : withUrl.id,
+    title: cleanTextValue(withUrl.title),
+    department: cleanTextValue(withUrl.department),
+    ministry: cleanTextValue(withUrl.ministry),
+    location: cleanTextValue(withUrl.location),
+    province: cleanTextValue(withUrl.province),
+    salary: cleanTextValue(withUrl.salary),
+    education: cleanTextValue(withUrl.education),
+    type: cleanTextValue(withUrl.type),
+    employment_type: cleanTextValue(withUrl.employment_type),
+    requirements: cleanTextValue(withUrl.requirements),
+    qualification: cleanTextValue(withUrl.qualification),
+    contact_information: cleanTextValue(withUrl.contact_information),
+    source: cleanTextValue(withUrl.source),
+    is_archived: isArchived,
+    logo_url: withUrl.logo_url || resolveCuratedAgencyLogo(withUrl),
+  }
+}
 
 app.use(cors())
 app.use(express.json())
@@ -64,11 +113,12 @@ app.post('/api/admin/logout', (req, res) => {
   res.status(204).end()
 })
 
-// GET /api/jobs  — search, filter, sort
+// GET /api/jobs — search, filter, sort (excludes >3 months expired jobs from main feed; searches temp archive DB when q or includeArchived is set)
 app.get('/api/jobs', async (req, res) => {
-  const { q = '', category = 'all', region = 'all', sort = 'deadline' } = req.query
+  const { q = '', category = 'all', region = 'all', sort = 'deadline', includeArchived = 'false' } = req.query
+  const shouldSearchArchive = Boolean(String(q).trim()) || includeArchived === 'true'
 
-  const conditions = []
+  const conditions = [`(deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '3 months')`]
   const params = []
 
   if (q) {
@@ -84,23 +134,23 @@ app.get('/api/jobs', async (req, res) => {
     conditions.push(`(region = $${params.length} OR region = 'national')`)
   }
 
-  const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''
+  const where = 'WHERE ' + conditions.join(' AND ')
 
   const orderMap = {
-    deadline: 'deadline ASC NULLS LAST',
-    newest:   'posted DESC NULLS LAST',
-    positions: 'positions DESC',
+    deadline: 'deadline ASC NULLS LAST, id DESC',
+    newest: 'posted DESC NULLS LAST, id DESC',
+    positions: 'positions DESC, id DESC',
   }
   const orderBy = orderMap[sort] || orderMap.deadline
 
   try {
-    const [jobsResult, statsResult] = await Promise.all([
+    const [jobsResult, statsResult, archivedRows, archivedTotalCount] = await Promise.all([
       pool.query(`SELECT * FROM jobs ${where} ORDER BY ${orderBy}`, params),
       pool.query(`
         WITH job_stats AS (
           SELECT
-            COUNT(*)::int AS total_jobs,
-            COALESCE(SUM(positions), 0)::int AS total_positions,
+            COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '3 months')::int AS total_jobs,
+            COALESCE(SUM(positions) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '3 months'), 0)::int AS total_positions,
             COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
             MAX(GREATEST(COALESCE(updated_at, created_at), created_at)) AS latest_job_update
           FROM jobs
@@ -123,17 +173,27 @@ app.get('/api/jobs', async (req, res) => {
         FROM job_stats
         CROSS JOIN ingest_stats
       `),
+      shouldSearchArchive
+        ? searchTempArchivedJobs(archivePool, { q, category, region, limit: 80 }).catch(() => [])
+        : Promise.resolve([]),
+      getTempArchiveCount(archivePool),
     ])
 
     const stats = statsResult.rows[0]
+    const combinedJobs = [
+      ...jobsResult.rows.map(serializeJob),
+      ...archivedRows.map(serializeJob),
+    ]
 
     res.json({
-      jobs: jobsResult.rows.map(withCanonicalApplyUrl),
-      total: jobsResult.rows.length,
+      jobs: combinedJobs,
+      total: combinedJobs.length,
+      archivedMatchCount: archivedRows.length,
       stats: {
         totalJobs: stats.total_jobs,
         totalPositions: stats.total_positions,
         openJobs: stats.open_jobs,
+        archivedJobs: archivedTotalCount,
         latestUpdate: stats.latest_update,
         latestUpdateSource: stats.latest_update_source,
       },
@@ -144,14 +204,214 @@ app.get('/api/jobs', async (req, res) => {
   }
 })
 
-// GET /api/jobs/:id
+// GET /api/jobs/:id — looks up active DB first, then temp archive DB for >3-month expired jobs
 app.get('/api/jobs/:id', async (req, res) => {
+  const rawId = String(req.params.id || '')
   try {
-    const { rows } = await pool.query('SELECT * FROM jobs WHERE id = $1', [req.params.id])
-    if (!rows.length) return res.status(404).json({ error: 'Not found' })
-    res.json(withCanonicalApplyUrl(rows[0]))
+    if (rawId.startsWith('arch-')) {
+      const archived = await getTempArchivedJobById(archivePool, rawId)
+      if (!archived) return res.status(404).json({ error: 'Not found' })
+      return res.json(serializeJob(archived))
+    }
+
+    if (/^\d+$/.test(rawId)) {
+      const { rows } = await pool.query('SELECT * FROM jobs WHERE id = $1', [rawId])
+      if (rows.length) return res.json(serializeJob(rows[0]))
+
+      const archived = await getTempArchivedJobById(archivePool, rawId)
+      if (archived) return res.json(serializeJob(archived))
+    }
+
+    return res.status(404).json({ error: 'Not found' })
   } catch {
-    res.status(500).json({ error: 'Database error' })
+    return res.status(500).json({ error: 'Database error' })
+  }
+})
+
+// GET /api/dashboard/report — Admin Dashboard report on newly added jobs, ingest runs, master sources & temp archive DB
+app.get('/api/dashboard/report', async (req, res) => {
+  const days = Math.min(90, Math.max(1, Number(req.query.days) || 30))
+  try {
+    const [
+      kpiRes,
+      recentAddedRes,
+      bySourceRes,
+      byCategoryRes,
+      dailyTrendRes,
+      ingestRunsRes,
+      masterSourcesStatsRes,
+      masterSourcesListRes,
+      archivedCount,
+      schedulerStatus,
+    ] = await Promise.all([
+      pool.query(`
+        SELECT
+          COUNT(*)::int AS active_total_jobs,
+          COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
+          COALESCE(SUM(positions), 0)::int AS active_total_positions,
+          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int AS added_today,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')::int AS added_last_7_days,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days')::int AS added_last_30_days,
+          COUNT(*) FILTER (WHERE updated_at >= CURRENT_DATE)::int AS synced_today
+        FROM jobs
+      `),
+      pool.query(
+        `SELECT id, title, department, ministry, category, positions, salary, deadline, posted, source, url, apply_url, logo_url, created_at, updated_at
+         FROM jobs
+         WHERE created_at >= NOW() - ($1::int * INTERVAL '1 day')
+         ORDER BY created_at DESC, id DESC
+         LIMIT 60`,
+        [days],
+      ),
+      pool.query(`
+        SELECT
+          COALESCE(source, 'ไม่ระบุ') AS source,
+          COUNT(*)::int AS job_count,
+          COALESCE(SUM(positions), 0)::int AS total_positions,
+          MAX(COALESCE(updated_at, created_at)) AS latest_activity
+        FROM jobs
+        GROUP BY COALESCE(source, 'ไม่ระบุ')
+        ORDER BY job_count DESC
+      `),
+      pool.query(`
+        SELECT
+          category,
+          COUNT(*)::int AS job_count,
+          COALESCE(SUM(positions), 0)::int AS total_positions
+        FROM jobs
+        GROUP BY category
+        ORDER BY job_count DESC
+      `),
+      pool.query(`
+        SELECT
+          TO_CHAR(COALESCE(posted, created_at::date), 'YYYY-MM-DD') AS day,
+          COUNT(*)::int AS count
+        FROM jobs
+        WHERE COALESCE(posted, created_at::date) >= CURRENT_DATE - INTERVAL '14 days'
+        GROUP BY 1
+        ORDER BY 1 DESC
+      `),
+      pool.query(`
+        SELECT id, started_at, finished_at, status, source_name, endpoint_url,
+               discovered_count, inserted_count, updated_count, duplicate_count, failed_count
+        FROM job_ingest_runs
+        ORDER BY id DESC
+        LIMIT 20
+      `),
+      pool.query(`
+        SELECT
+          COUNT(*)::int AS total_sources,
+          COUNT(*) FILTER (WHERE verification_status = 'verified')::int AS verified_sources,
+          COUNT(*) FILTER (WHERE scheduler_enabled = TRUE)::int AS scheduler_enabled_sources,
+          COUNT(*) FILTER (WHERE verification_status = 'pending_verification')::int AS pending_sources,
+          COUNT(*) FILTER (WHERE verification_status = 'needs_review')::int AS needs_review_sources
+        FROM government_sources
+      `).catch(() => ({ rows: [{ total_sources: 0, verified_sources: 0, scheduler_enabled_sources: 0, pending_sources: 0, needs_review_sources: 0 }] })),
+      pool.query(`
+        SELECT source_id, agency_name_th, ministry_or_parent, source_type, sheet_origin,
+               url, feed_or_api_url, parser_type, verification_status, scheduler_enabled,
+               http_status, response_time_ms, last_discovered_count, last_checked_at
+        FROM government_sources
+        ORDER BY scheduler_enabled DESC, priority_weight DESC, source_id ASC
+        LIMIT 100
+      `).catch(() => ({ rows: [] })),
+      getTempArchiveCount(archivePool),
+      dailyScheduler.getStatus(),
+    ])
+
+    let recentJobs = recentAddedRes.rows
+    if (!recentJobs.length) {
+      const fallbackRecent = await pool.query(`
+        SELECT id, title, department, ministry, category, positions, salary, deadline, posted, source, url, apply_url, logo_url, created_at, updated_at
+        FROM jobs
+        ORDER BY GREATEST(COALESCE(updated_at, created_at), created_at) DESC, id DESC
+        LIMIT 40
+      `)
+      recentJobs = fallbackRecent.rows
+    }
+
+    res.json({
+      generatedAt: new Date().toISOString(),
+      kpi: {
+        ...kpiRes.rows[0],
+        archived_temp_db_jobs: archivedCount,
+      },
+      recentAddedJobs: recentJobs.map(serializeJob),
+      bySource: bySourceRes.rows,
+      byCategory: byCategoryRes.rows,
+      dailyTrend: dailyTrendRes.rows,
+      ingestRuns: ingestRunsRes.rows,
+      masterSourcesStats: masterSourcesStatsRes.rows[0],
+      masterSources: masterSourcesListRes.rows,
+      scheduler: schedulerStatus,
+    })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Failed to generate dashboard report' })
+  }
+})
+
+// GET /api/pdf-proxy — safe inline PDF viewer proxy for official .go.th PDFs that set frame-ancestors 'self'
+app.get('/api/pdf-proxy', async (req, res) => {
+  const rawUrl = String(req.query.url || '').trim()
+  if (!rawUrl || !isOfficialThaiSourceUrl(rawUrl)) {
+    return res.status(400).json({ error: 'Only official government PDF URLs are allowed' })
+  }
+
+  let parsed
+  try {
+    parsed = new URL(rawUrl)
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.pathname.toLowerCase().endsWith('.pdf')) {
+      return res.status(400).json({ error: 'Invalid PDF URL' })
+    }
+  } catch {
+    return res.status(400).json({ error: 'Invalid PDF URL' })
+  }
+
+  try {
+    const upstream = await fetch(parsed.toString(), {
+      headers: { accept: 'application/pdf,*/*' },
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!upstream.ok) {
+      return res.status(upstream.status).json({ error: 'Upstream PDF unavailable' })
+    }
+    const buffer = Buffer.from(await upstream.arrayBuffer())
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', 'inline')
+    res.setHeader('Cache-Control', 'public, max-age=3600')
+    return res.send(buffer)
+  } catch {
+    return res.status(502).json({ error: 'Failed to load upstream PDF' })
+  }
+})
+
+// GET /api/scheduler/status — daily morning official gov job ingest scheduler status
+app.get('/api/scheduler/status', async (req, res) => {
+  try {
+    const status = await dailyScheduler.getStatus()
+    res.json(status)
+  } catch {
+    res.status(500).json({ error: 'Failed to read scheduler status' })
+  }
+})
+
+function requireAdminOrLocalDev(req, res, next) {
+  const host = String(req.hostname || '')
+  const isLoopback = host === 'localhost' || host === '127.0.0.1'
+  if (isLoopback && req.headers['x-local-admin'] === '1') {
+    return next()
+  }
+  return requireAdminAuth(req, res, next)
+}
+
+// POST /api/admin/scheduler/run — trigger immediate official gov job update + >3m archive
+app.post('/api/admin/scheduler/run', requireAdminOrLocalDev, async (req, res) => {
+  try {
+    const summary = await dailyScheduler.runNow('admin_dashboard')
+    res.json(summary)
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Ingest failed' })
   }
 })
 
@@ -241,4 +501,22 @@ app.delete('/api/admin/ads/:id', requireAdminAuth, async (req, res) => {
   }
 })
 
-app.listen(PORT, () => console.log(`🏛️ Gov Jobs API running on http://localhost:${PORT}`))
+async function bootstrapDatabaseResources() {
+  try {
+    await ensureMasterSourcesSchemaAndIndexes(pool)
+    await ensureTempArchiveDatabaseExists()
+    await ensureArchiveSchemaAndIndexes(archivePool)
+  } catch (err) {
+    console.warn('Database bootstrap warning:', err.message)
+  }
+}
+
+app.listen(PORT, async () => {
+  console.log(`🏛️ Gov Jobs API running on http://localhost:${PORT}`)
+  await bootstrapDatabaseResources()
+  if (process.env.ENABLE_DAILY_SCHEDULER !== 'false') {
+    dailyScheduler.start().catch((err) => {
+      console.error('Failed to start daily scheduler:', err.message)
+    })
+  }
+})

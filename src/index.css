@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -38,32 +40,30 @@
     @apply badge bg-amber-100 text-amber-700;
   }
   .input-field {
-    @apply w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white;
+    @apply w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white;
   }
 }
 
 /* ==========================================================================
-   PREMIUM CUSTOM DESIGN UPGRADE - ANTIGRAVITY AESTHETICS
+   PREMIUM CUSTOM DESIGN UPGRADE
    ========================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
-
 :root {
   --font-premium: 'Outfit', 'Noto Sans Thai', sans-serif;
   --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --shadow-premium: 0 10px 30px -10px rgba(0, 0, 0, 0.3);
-  --shadow-glow: 0 0 20px rgba(99, 102, 241, 0.2);
+  --shadow-premium: 0 10px 30px -10px rgba(0, 63, 135, 0.15);
+  --shadow-glow: 0 0 20px rgba(0, 63, 135, 0.12);
 }
 
 body {
   font-family: var(--font-premium) !important;
 }
 
-/* Glassmorphism panel styling */
+/* Clean card surface styling */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
   backdrop-filter: blur(12px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(12px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
   border-radius: 16px !important;
 }
 
@@ -83,7 +83,7 @@ body {
 }
 .premium-card:hover {
   transform: translateY(-6px) !important;
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), var(--shadow-glow) !important;
+  box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.18), var(--shadow-glow) !important;
 }
 
 /* Glow buttons */
@@ -104,12 +104,12 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.1);
+  background: rgba(241, 245, 249, 0.8);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(148, 163, 184, 0.5);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(100, 116, 139, 0.7);
 }

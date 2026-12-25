@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import JobDetail from '../pages/JobDetail'
 
@@ -105,6 +105,12 @@ describe('JobDetail', () => {
     expect(link).toHaveAttribute('href', 'https://apply.ocsc.go.th/job/999')
     expect(screen.getByRole('link', { name: /เปิด PDF/i })).toHaveAttribute('href', 'https://apply.ocsc.go.th/job/999/notice.pdf')
     expect(screen.getByTitle('ประกาศรับสมัครฉบับ PDF')).toHaveAttribute('src', 'https://apply.ocsc.go.th/job/999/notice.pdf')
+
+    fireEvent.click(screen.getByRole('button', { name: /ขยายอ่านเต็มจอ/i }))
+    expect(screen.getByRole('dialog', { name: /อ่านเต็มจอ/i })).toBeInTheDocument()
+    expect(screen.getByTitle('ประกาศรับสมัครฉบับ PDF (เต็มจอ)')).toHaveAttribute('src', 'https://apply.ocsc.go.th/job/999/notice.pdf')
+    fireEvent.click(screen.getByRole('button', { name: /ปิดเต็มจอ/i }))
+    expect(screen.queryByRole('dialog', { name: /อ่านเต็มจอ/i })).not.toBeInTheDocument()
     expect(screen.getByText('ข้อมูลล่าสุดจากฐานข้อมูล')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /ความคิดเห็นเกี่ยวกับตำแหน่งนี้/i })).toBeInTheDocument()
     expect(screen.getByText('รอเชื่อมต่อ Facebook')).toBeInTheDocument()

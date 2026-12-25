@@ -1,8 +1,11 @@
-name: Deploy to GitHub Pages
+name: Daily Auto-Update & Deploy (หางานราชการ.com)
 
 on:
   push:
     branches: [main]
+  # Runs automatically every morning at 07:00 Asia/Bangkok (00:00 UTC)
+  schedule:
+    - cron: '0 0 * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,14 +22,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
-      - run: npm run build
+
+      - name: Install frontend & server dependencies
+        run: |
+          npm ci
+          npm --prefix server ci
+
+      - name: Crawl official Thai government job sources & download agency logos
+        run: node server/build-cloud-snapshot.js
+
+      - name: Generate fresh SEO sitemap for หางานราชการ.com
+        run: npm run sitemap
+
+      - name: Build production web app
+        run: npm run build
         env:
-          VITE_BASE_URL: /gov-jobs-aggregator/
+          VITE_BASE_URL: /
+          VITE_SITE_URL: https://หางานราชการ.com/
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

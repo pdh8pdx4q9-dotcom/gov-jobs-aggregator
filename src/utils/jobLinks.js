@@ -1,3 +1,32 @@
+const COMPETITOR_DOMAINS = [
+  'ratchakarnjobs.com',
+  'jobthai.com',
+  'thaijobsgov.com',
+  'job-108.com',
+  'jobsruth.com',
+  'kruwandee.com',
+  'jobtopgun.com',
+  'jobsdb.com',
+  'thaijob.com',
+  'jobpub.com',
+  'jobmyway.com',
+  'xn--12c4cbf7aots1ayx.com',
+  'xn--12cr1cvbc1bv6bc.com',
+  'xn--12cby2dg3bnec6ac1b0bb1fc7vmf.com',
+]
+
+export function isCompetitorUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false
+
+  try {
+    const hostname = new URL(value.trim()).hostname.toLowerCase().replace(/^www\./, '')
+    if (hostname === 'jobthaigov.com') return true
+    return COMPETITOR_DOMAINS.some(domain => hostname === domain || hostname.endsWith(`.${domain}`))
+  } catch {
+    return false
+  }
+}
+
 export function sanitizeExternalUrl(value) {
   if (typeof value !== 'string') return ''
 
@@ -6,7 +35,9 @@ export function sanitizeExternalUrl(value) {
 
   try {
     const parsed = new URL(trimmed)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : ''
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+    if (isCompetitorUrl(parsed.toString())) return ''
+    return parsed.toString()
   } catch {
     return ''
   }

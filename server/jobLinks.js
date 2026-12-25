@@ -1,7 +1,60 @@
+const COMPETITOR_DOMAINS = [
+  'ratchakarnjobs.com',
+  'jobthai.com',
+  'thaijobsgov.com',
+  'job-108.com',
+  'jobsruth.com',
+  'kruwandee.com',
+  'jobtopgun.com',
+  'jobsdb.com',
+  'thaijob.com',
+  'jobpub.com',
+  'jobmyway.com',
+  'xn--12c4cbf7aots1ayx.com', // ประกาศผลสอบ.com / สมัครงานราชการ.com
+  'xn--12cr1cvbc1bv6bc.com', // สอบราชการ.com
+  'xn--12cby2dg3bnec6ac1b0bb1fc7vmf.com',
+]
+
 const OFFICIAL_APPLY_URLS = [
   {
     match: ['ก.พ.', 'ocsc', 'job.ocsc.go.th'],
     url: 'https://job.ocsc.go.th/',
+  },
+  {
+    match: ['กองการสอบ', 'สำนักงานตำรวจแห่งชาติ', 'ตำรวจ', 'edupol.org', 'royalthaipolice.go.th', 'police.go.th'],
+    url: 'https://admission.edupol.org/',
+  },
+  {
+    match: ['กรมการจัดหางาน', 'doe.go.th'],
+    url: 'https://www.doe.go.th/prd/main',
+  },
+  {
+    match: ['กรมส่งเสริมการปกครองท้องถิ่น', 'dla.go.th'],
+    url: 'https://www.dla.go.th/',
+  },
+  {
+    match: ['กรมการปกครอง', 'dopa.go.th'],
+    url: 'https://www.dopa.go.th/',
+  },
+  {
+    match: ['กระทรวงเกษตรและสหกรณ์', 'moac.go.th'],
+    url: 'https://www.moac.go.th/',
+  },
+  {
+    match: ['กรมทรัพยากรน้ำ', 'dwr.go.th'],
+    url: 'https://www.dwr.go.th/',
+  },
+  {
+    match: ['สำนักงานศาลยุติธรรม', 'ศาลยุติธรรม', 'coj.go.th'],
+    url: 'https://op.coj.go.th/',
+  },
+  {
+    match: ['กองทัพบก', 'rta.mi.th'],
+    url: 'https://www.rta.mi.th/',
+  },
+  {
+    match: ['ธ.ก.ส.', 'ธนาคารเพื่อการเกษตรและสหกรณ์', 'baac.or.th'],
+    url: 'https://www.baac.or.th/',
   },
   {
     match: ['mea', 'mea.or.th', 'การไฟฟ้านครหลวง'],
@@ -15,15 +68,19 @@ const OFFICIAL_APPLY_URLS = [
     match: ['moph', 'moph.go.th', 'กระทรวงสาธารณสุข'],
     url: 'https://www.moph.go.th/',
   },
-  {
-    match: ['ratchakarnjobs.com'],
-    url: 'https://www.ratchakarnjobs.com/',
-  },
-  {
-    match: ['xn--12c4cbf7aots1ayx.com', 'สมัครงานราชการ.com'],
-    url: 'https://www.xn--12c4cbf7aots1ayx.com/',
-  },
 ]
+
+function isCompetitorUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false
+
+  try {
+    const hostname = new URL(value.trim()).hostname.toLowerCase().replace(/^www\./, '')
+    if (hostname === 'jobthaigov.com') return true
+    return COMPETITOR_DOMAINS.some(domain => hostname === domain || hostname.endsWith(`.${domain}`))
+  } catch {
+    return false
+  }
+}
 
 function sanitizeExternalUrl(value) {
   if (typeof value !== 'string') return ''
@@ -33,7 +90,9 @@ function sanitizeExternalUrl(value) {
 
   try {
     const parsed = new URL(trimmed)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : ''
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+    if (isCompetitorUrl(parsed.toString())) return ''
+    return parsed.toString()
   } catch {
     return ''
   }
@@ -110,7 +169,9 @@ function withCanonicalApplyUrl(job = {}) {
 }
 
 module.exports = {
+  COMPETITOR_DOMAINS,
   getCanonicalApplyUrl,
+  isCompetitorUrl,
   resolveCanonicalApplyUrl,
   sanitizeExternalUrl,
   withCanonicalApplyUrl,

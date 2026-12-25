@@ -6,7 +6,21 @@
       "officialApi": "https://jobapp.ocsc.go.th/jobapi/portal/jobs",
       "organization": "สำนักงาน ก.พ.",
       "ministry": "สำนักงานคณะกรรมการข้าราชการพลเรือน",
-      "parser": "ocsc_api"
+      "logoUrl": "/logos/ocsc.svg",
+      "parser": "ocsc_api",
+      "notes": "Official OCSC recruitment portal API covering central and provincial government agencies nationwide, including per-department official seals."
+    },
+    {
+      "name": "Royal Thai Police Education Bureau Admission",
+      "baseUrl": "https://admission.edupol.org",
+      "officialApi": "https://admission.edupol.org/",
+      "organization": "กองการสอบ กองบัญชาการศึกษา สำนักงานตำรวจแห่งชาติ",
+      "ministry": "สำนักงานตำรวจแห่งชาติ",
+      "category": "police",
+      "logoUrl": "/logos/police.svg",
+      "remoteLogoUrl": "https://admission.edupol.org/bootstrap/assets/logoV1.png",
+      "parser": "html_job_list",
+      "notes": "Official Royal Thai Police recruitment exam announcements table (#newsTableBody) with automatic official police exam logo."
     },
     {
       "name": "DOE Samut Sakhon Recruitment News",
@@ -14,8 +28,9 @@
       "officialApi": "https://www.doe.go.th/prd/samutsakhon/news/param/site/156/cat/8/sub/0/pull/category/view/list-label",
       "organization": "สำนักงานจัดหางานจังหวัดสมุทรสาคร",
       "ministry": "กรมการจัดหางาน",
+      "logoUrl": "/logos/doe.svg",
       "parser": "html_job_list",
-      "notes": "Verified public page has a recruitment-news list and RSS link on 2026-06-02; keep live selector/manual review before production ingest."
+      "notes": "Official provincial Department of Employment recruitment news list."
     },
     {
       "name": "DOE Main Recruitment News",
@@ -23,8 +38,29 @@
       "officialApi": "https://www.doe.go.th/prd/main/news/param/site/1/cat/8/sub/0/pull/category/view/list-label",
       "organization": "กรมการจัดหางาน",
       "ministry": "กระทรวงแรงงาน",
+      "logoUrl": "/logos/doe.svg",
       "parser": "html_job_list",
-      "notes": "Verified public page title and recruitment-news list on 2026-06-12; page exposes an RSS link, but keep HTML parser until feed item metadata is reviewed."
+      "notes": "Official central Department of Employment recruitment news list."
+    },
+    {
+      "name": "MOAC Recruitment News RSS",
+      "baseUrl": "https://www.moac.go.th",
+      "officialApi": "https://www.moac.go.th/all_rss/news-type-382791791793-382791791792.xml",
+      "organization": "กระทรวงเกษตรและสหกรณ์",
+      "ministry": "กระทรวงเกษตรและสหกรณ์",
+      "logoUrl": "/logos/moac.svg",
+      "parser": "rss_jobs",
+      "notes": "Official Ministry of Agriculture and Cooperatives recruitment RSS feed."
+    },
+    {
+      "name": "DWR Recruitment News RSS",
+      "baseUrl": "https://dwr.go.th",
+      "officialApi": "https://dwr.go.th/uploads/xml/rss_news_TH_4.xml",
+      "organization": "กรมทรัพยากรน้ำ",
+      "ministry": "กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม",
+      "logoUrl": "/logos/dwr.svg",
+      "parser": "rss_jobs",
+      "notes": "Official Department of Water Resources recruitment and exam announcement RSS feed with PDF attachments."
     }
   ]
 }

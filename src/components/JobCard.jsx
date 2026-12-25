@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
-import { getDaysLeft, getStatus, CATEGORIES } from '../data/jobs'
+import { getDaysLeft, getStatus } from '../data/jobs'
+import { cleanField } from '../utils/formatField'
+import AgencyLogo from './AgencyLogo'
 
 const CAT_COLORS = {
   central:   { bg: 'bg-blue-50',   border: 'border-l-blue-500',   icon: 'bg-blue-100' },
@@ -15,28 +17,33 @@ function StatusBadge({ deadline }) {
   const status = getStatus(deadline)
   const days = getDaysLeft(deadline)
   if (status === 'closed') return <span className="tag-closed">หมดเขตรับสมัครแล้ว</span>
+  if (days === null) return <span className="tag-open">ดูในประกาศ</span>
   if (status === 'soon') return <span className="tag-soon">⚡ เหลือ {days} วัน</span>
   return <span className="tag-open">เปิดรับ {days} วัน</span>
 }
 
 export default function JobCard({ job, isFav, onToggleFav }) {
-  const cat = CATEGORIES.find(c => c.id === job.category)
   const colors = CAT_COLORS[job.category] || { bg: 'bg-white', border: 'border-l-gray-300', icon: 'bg-gray-100' }
   const status = getStatus(job.deadline)
+  const isArchived = Boolean(job.is_archived)
   const isClosed = status === 'closed'
-  const deadlineText = new Date(job.deadline).toLocaleDateString('th-TH', {
-    day: 'numeric',
-    month: 'short',
-    year: '2-digit',
-  })
+  const deadlineText = job.deadline
+    ? new Date(job.deadline).toLocaleDateString('th-TH', {
+        day: 'numeric',
+        month: 'short',
+        year: '2-digit',
+      })
+    : 'ตามประกาศ'
 
   return (
     <article
       data-status={status}
       className={`card border-l-4 ${
-        isClosed
-          ? 'bg-red-50 border-red-200 border-l-red-600'
-          : colors.border
+        isArchived
+          ? 'bg-slate-50 border-slate-200 border-l-slate-400'
+          : isClosed
+            ? 'bg-red-50 border-red-200 border-l-red-600'
+            : colors.border
       } hover:shadow-md transition-shadow group relative overflow-hidden`}
     >
       <Link
@@ -45,36 +52,38 @@ export default function JobCard({ job, isFav, onToggleFav }) {
         className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thai-blue focus-visible:ring-offset-2"
       />
 
-      {job.hot && (
+      {isArchived ? (
+        <span className="absolute top-3 right-3 z-10 text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold pointer-events-none">
+          📦 คลังงานเก่า (&gt;3 เดือน)
+        </span>
+      ) : job.hot ? (
         <span className="absolute top-3 right-3 z-10 text-xs bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full font-medium pointer-events-none">
           🔥 Hot
         </span>
-      )}
+      ) : null}
 
       <div className="relative z-10 pointer-events-none flex items-start gap-3 mb-3">
-        <div className={`w-10 h-10 rounded-xl ${colors.icon} flex items-center justify-center text-xl shrink-0`}>
-          {cat?.icon || '🏛️'}
-        </div>
+        <AgencyLogo job={job} sizeClass="w-11 h-11" imgClass="w-9 h-9" />
         <div className="flex-1 min-w-0">
           <p className={`font-semibold ${isClosed ? 'text-red-950' : 'text-gray-900 group-hover:text-thai-blue'} transition-colors block leading-tight`}>
             {job.title}
           </p>
-          <p className={`text-sm mt-0.5 truncate ${isClosed ? 'text-red-700' : 'text-gray-500'}`}>{job.department}</p>
+          <p className={`text-sm mt-0.5 truncate ${isClosed ? 'text-red-700' : 'text-gray-500'}`}>{cleanField(job.department)}</p>
         </div>
       </div>
 
       <div className={`relative z-10 pointer-events-none grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-3 ${isClosed ? 'text-red-800' : 'text-gray-500'}`}>
-        <span className="flex items-center gap-1">
-          <span>📍</span> {job.location}
+        <span className="flex items-center gap-1 truncate">
+          <span>📍</span> {cleanField(job.location)}
+        </span>
+        <span className="flex items-center gap-1 truncate">
+          <span>💰</span> {cleanField(job.salary)}
         </span>
         <span className="flex items-center gap-1">
-          <span>💰</span> {job.salary}
+          <span>👥</span> {job.positions ? `${job.positions} อัตรา` : ''}
         </span>
-        <span className="flex items-center gap-1">
-          <span>👥</span> {job.positions} อัตรา
-        </span>
-        <span className="flex items-center gap-1">
-          <span>🎓</span> {job.education}
+        <span className="flex items-center gap-1 truncate">
+          <span>🎓</span> {cleanField(job.education)}
         </span>
       </div>
 
