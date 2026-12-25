@@ -1,12 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CATEGORIES, REGIONS, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJobs } from '../hooks/useJobs'
+import { useArticles } from '../hooks/useArticles'
 import JobCard from '../components/JobCard'
 import PublicAd from '../components/PublicAd'
 import SEOHead from '../components/SEOHead'
 import BrandLogo from '../components/BrandLogo'
+import JobFairPopup from '../components/JobFairPopup'
 import { SEO_FAQS } from '../utils/seo'
 
 const SORT_OPTIONS = [
@@ -32,6 +34,7 @@ export default function Home() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [category, setCategory] = useState(() => searchParams.get('category') || 'all')
+  const [onlyToday, setOnlyToday] = useState(() => searchParams.get('filter') === 'today')
   const [region, setRegion] = useState('all')
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
@@ -46,35 +49,93 @@ export default function Home() {
     search,
     category,
     region,
-    sort,
+    sort: onlyToday ? 'newest' : sort,
     includeArchived,
   })
+  const { articles: matchedArticles } = useArticles(search)
+
+  // Identify exact newly added jobs for today / latest batch so badge count & click filter match 100%
+  const todayTargetList = useMemo(() => {
+    const openActive = apiJobs.filter((j) => !j.is_archived && getStatus(j.deadline) !== 'closed')
+    const todayIso = new Date().toISOString().slice(0, 10)
+    const latestIso = String(stats.latestUpdate || '').slice(0, 10)
+
+    const byToday = openActive.filter(
+      (j) =>
+        String(j.posted || '').slice(0, 10) === todayIso ||
+        String(j.created_at || '').slice(0, 10) === todayIso,
+    )
+    if (byToday.length > 0) return byToday
+
+    if (latestIso) {
+      const byLatest = openActive.filter(
+        (j) =>
+          String(j.posted || '').slice(0, 10) === latestIso ||
+          String(j.created_at || '').slice(0, 10) === latestIso,
+      )
+      if (byLatest.length > 0) return byLatest
+    }
+
+    const latestJobPosted = openActive.reduce((max, j) => {
+      const p = String(j.posted || '').slice(0, 10)
+      return p > max ? p : max
+    }, '')
+    if (latestJobPosted) {
+      return openActive.filter((j) => String(j.posted || '').slice(0, 10) === latestJobPosted)
+    }
+    return openActive.slice(0, Math.min(10, openActive.length))
+  }, [apiJobs, stats.latestUpdate])
+
+  const addedTodayIds = useMemo(() => new Set(todayTargetList.map((j) => String(j.id))), [todayTargetList])
+  const addedTodayCount = stats.addedToday && !search && category === 'all' && region === 'all'
+    ? Number(stats.addedToday)
+    : todayTargetList.length
 
   const showClosedOrArchived = showClosed || includeArchived || Boolean(search.trim())
-  const filtered = showClosedOrArchived
+  const baseFiltered = showClosedOrArchived
     ? apiJobs
-    : apiJobs.filter(j => getStatus(j.deadline) !== 'closed')
+    : apiJobs.filter((j) => getStatus(j.deadline) !== 'closed')
+
+  const filtered = useMemo(() => {
+    if (!onlyToday) return baseFiltered
+    if (todayTargetList.length > 0) {
+      return baseFiltered.filter((j) => addedTodayIds.has(String(j.id)))
+    }
+    return baseFiltered.slice(0, Math.max(1, Number(stats.addedToday) || 10))
+  }, [onlyToday, baseFiltered, todayTargetList.length, addedTodayIds, stats.addedToday])
+
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
   const latestUpdateLabel = formatThaiDate(stats.latestUpdate)
-  const addedTodayCount = Number(stats.addedToday ?? 0)
 
-  useEffect(() => { setPage(1) }, [search, category, region, sort, showClosed, includeArchived, pageSize])
+  useEffect(() => { setPage(1) }, [search, category, region, sort, showClosed, includeArchived, pageSize, onlyToday])
 
   // Sync deep-link URL query parameters for shareable & crawlable SEO filters
   useEffect(() => {
     const next = new URLSearchParams()
     if (search.trim()) next.set('q', search.trim())
     if (category && category !== 'all') next.set('category', category)
+    if (onlyToday) next.set('filter', 'today')
     setSearchParams(next, { replace: true })
-  }, [search, category, setSearchParams])
+  }, [search, category, onlyToday, setSearchParams])
 
   const scrollToSearch = () => searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   const scrollToJobs = () => jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
+  const handleOpenTodayJobs = () => {
+    setSearch('')
+    setCategory('all')
+    setRegion('all')
+    setShowClosed(false)
+    setIncludeArchived(false)
+    setOnlyToday(true)
+    setTimeout(() => scrollToJobs(), 40)
+  }
+
   return (
     <div className="max-w-6xl mx-auto px-3.5 sm:px-4 py-3.5 sm:py-6 page-in">
       <SEOHead pathname="/" jobs={filtered.slice(0, 12)} />
+      <JobFairPopup />
 
       {/* Compact Mobile-Friendly Hero Banner */}
       <div className="relative text-center mb-3 bg-gradient-to-br from-[#002b60] via-[#004699] to-[#1261c4] rounded-2xl py-3.5 px-3.5 sm:py-6 sm:px-6 overflow-hidden shadow-premium border border-blue-900/30">
@@ -88,31 +149,56 @@ export default function Home() {
           </h1>
         </div>
 
-        <button
-          onClick={scrollToSearch}
-          className="text-blue-100 text-[11px] sm:text-sm relative z-10 hover:text-white transition-colors underline-offset-2 hover:underline cursor-pointer line-clamp-1"
-        >
-          ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ ท้องถิ่น และเช็คประกาศผลสอบทั่วประเทศ
-        </button>
+        {/* Strictly Centered Subtitle (#2) */}
+        <div className="w-full flex justify-center relative z-10">
+          <button
+            type="button"
+            onClick={scrollToSearch}
+            className="mx-auto inline-block text-center text-blue-100 text-[11px] sm:text-sm hover:text-white transition-colors underline-offset-2 hover:underline cursor-pointer"
+          >
+            ค้นหาตำแหน่งงานราชการ รัฐวิสาหกิจ ท้องถิ่น และเช็คประกาศผลสอบทั่วประเทศ
+          </button>
+        </div>
 
-        {/* Stats Pills: Open Jobs + Today's New Updates + Total Positions + Latest Date (no DB ingest / no รวม xxx ตำแหน่ง) */}
+        {/* Stats Pills: Open Jobs + Today's New Updates Link + Total Positions + Latest Date */}
         <div className="flex justify-center flex-wrap gap-1.5 sm:gap-2.5 mt-2.5 sm:mt-3.5 relative z-10">
           <button
-            onClick={() => { setShowClosed(false); setIncludeArchived(false); setCategory('all'); setRegion('all'); scrollToJobs() }}
-            className="flex items-center gap-1 bg-white/15 text-white text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/25 transition-all cursor-pointer font-medium"
+            type="button"
+            onClick={() => {
+              setOnlyToday(false)
+              setShowClosed(false)
+              setIncludeArchived(false)
+              setCategory('all')
+              setRegion('all')
+              scrollToJobs()
+            }}
+            className={`flex items-center gap-1 text-white text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border transition-all cursor-pointer font-medium ${
+              !onlyToday ? 'bg-white/25 border-white/40' : 'bg-white/15 border-white/20 hover:bg-white/25'
+            }`}
           >
             🟢 {stats.openJobs.toLocaleString()} ตำแหน่งเปิดรับ
           </button>
 
           <button
-            onClick={() => { setSort('newest'); setShowClosed(false); scrollToJobs() }}
-            className="flex items-center gap-1 bg-emerald-400/25 text-emerald-50 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-emerald-300/35 hover:bg-emerald-400/35 transition-all cursor-pointer font-semibold"
+            type="button"
+            onClick={handleOpenTodayJobs}
+            className={`flex items-center gap-1 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border transition-all cursor-pointer font-semibold ${
+              onlyToday
+                ? 'bg-emerald-400 text-slate-950 border-emerald-200 shadow-sm'
+                : 'bg-emerald-400/25 text-emerald-50 border-emerald-300/35 hover:bg-emerald-400/35'
+            }`}
           >
             ✨ วันนี้อัปเดตใหม่ {addedTodayCount.toLocaleString()} ตำแหน่ง
           </button>
 
           <button
-            onClick={() => { setSort('positions'); setShowClosed(false); scrollToJobs() }}
+            type="button"
+            onClick={() => {
+              setOnlyToday(false)
+              setSort('positions')
+              setShowClosed(false)
+              scrollToJobs()
+            }}
             className="flex items-center gap-1 bg-[#f5a623]/30 text-yellow-100 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-yellow-400/30 hover:bg-[#f5a623]/45 transition-all cursor-pointer font-medium"
           >
             👥 {stats.totalPositions.toLocaleString()} อัตราว่าง
@@ -135,7 +221,7 @@ export default function Home() {
         </p>
       </div>
 
-      {/* Slim Ad Banner — home_top (compact on mobile so it never blocks view) */}
+      {/* Slim Showcase Sponsor Ad — home_top */}
       <PublicAd placement="home_top" />
 
       {/* Search + High-CTR Trending SEO Quick Filters */}
@@ -143,8 +229,11 @@ export default function Home() {
         <input
           type="text"
           value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="🔍 ค้นหาตำแหน่ง หน่วยงาน วุฒิการศึกษา หรือจังหวัด..."
+          onChange={e => {
+            setSearch(e.target.value)
+            if (onlyToday) setOnlyToday(false)
+          }}
+          placeholder="🔍 ค้นหาตำแหน่ง หน่วยงาน วุฒิการศึกษา หรือบทความเตรียมสอบ..."
           className="input-field text-sm sm:text-base"
         />
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 pb-0.5">
@@ -154,6 +243,7 @@ export default function Home() {
               key={tag.label}
               type="button"
               onClick={() => {
+                setOnlyToday(false)
                 if (tag.q) {
                   setSearch(prev => (prev === tag.q ? '' : tag.q))
                 } else if (tag.cat) {
@@ -168,12 +258,42 @@ export default function Home() {
         </div>
       </div>
 
+      {/* Matching Career & Monthly AI Articles when user searches on website (#6) */}
+      {search.trim() && matchedArticles.length > 0 && (
+        <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-thai-blue">
+              📚 บทความเตรียมสอบที่เกี่ยวข้องกับ &ldquo;{search.trim()}&rdquo; ({matchedArticles.length})
+            </span>
+            <Link to={`/articles?q=${encodeURIComponent(search.trim())}`} className="text-[11px] font-semibold text-thai-blue hover:underline">
+              ดูบทความทั้งหมด →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {matchedArticles.slice(0, 2).map((art) => (
+              <Link
+                key={art.slug}
+                to={`/articles/${art.slug}`}
+                className="rounded-lg bg-white border border-blue-100 hover:border-thai-blue px-3 py-2 transition-colors block"
+              >
+                <p className="text-xs font-bold text-slate-900 line-clamp-1">{art.title}</p>
+                <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{art.summary}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Category pills */}
       <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-3.5">
         {CATEGORIES.map(cat => (
           <button
             key={cat.id}
-            onClick={() => setCategory(cat.id)}
+            type="button"
+            onClick={() => {
+              setCategory(cat.id)
+              if (cat.id !== 'all' && onlyToday) setOnlyToday(false)
+            }}
             className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
               category === cat.id
                 ? 'bg-thai-blue text-white'
@@ -220,15 +340,18 @@ export default function Home() {
 
         <label
           className="flex items-center gap-1.5 text-xs text-gray-700 font-medium cursor-pointer"
-          title="ค้นหารวมประกาศที่หมดเขตเกิน 1 ปีซึ่งถูกย้ายไปเก็บในคลังงานเก่า (Temp Archive Database)"
+          title="ค้นหารวมประกาศในคลังงานเก่า (หมดเขตเกิน 1 ปี และเก็บไว้ไม่เกิน 5 ปี ก่อนระบบกวาดลบอัตโนมัติรอบปี)"
         >
           <input
             type="checkbox"
             checked={includeArchived}
-            onChange={e => setIncludeArchived(e.target.checked)}
+            onChange={e => {
+              setIncludeArchived(e.target.checked)
+              if (e.target.checked) setOnlyToday(false)
+            }}
             className="rounded"
           />
-          📦 ค้นหาคลังงานเก่า (&gt;1 ปี{stats.archivedJobs ? `: ${stats.archivedJobs}` : ''})
+          📦 ค้นหาคลังงานเก่า (1–5 ปี{stats.archivedJobs ? `: ${stats.archivedJobs}` : ''})
         </label>
 
         <div className="flex items-center gap-1.5 text-xs text-gray-600">
@@ -250,12 +373,32 @@ export default function Home() {
         </span>
       </div>
 
-      {/* Job grid */}
-      <div ref={jobListRef} />
+      {/* Dedicated Today's Newly Added Jobs Section Header when ✨ วันนี้อัปเดตใหม่ is clicked (#1) */}
+      <div id="today-jobs-section" ref={jobListRef} />
+      {onlyToday && (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-xs sm:text-sm font-bold text-emerald-900">
+              ✨ รายการตำแหน่งงานใหม่ที่เพิ่งเพิ่ม/อัปเดตล่าสุด ({filtered.length.toLocaleString()} ตำแหน่ง)
+            </p>
+            <p className="text-[11px] text-emerald-700">
+              ดึงข้อมูลตรงจากเว็บไซต์หน่วยงานราชการในรอบอัปเดตล่าสุด ({latestUpdateLabel})
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOnlyToday(false)}
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+          >
+            ← ดูตำแหน่งที่เปิดรับทั้งหมด ({stats.openJobs.toLocaleString()})
+          </button>
+        </div>
+      )}
+
       {archivedMatchCount > 0 && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-2.5 text-xs text-slate-700 flex items-center justify-between gap-2">
           <span>
-            📦 รวมผลค้นหาจาก <strong>คลังงานเก่า (หมดเขตเกิน 1 ปี ใน Temp Database)</strong> จำนวน {archivedMatchCount.toLocaleString()} รายการ
+            📦 รวมผลค้นหาจาก <strong>คลังงานเก่า (เก็บย้อนหลัง 1–5 ปี ใน Temp Database)</strong> จำนวน {archivedMatchCount.toLocaleString()} รายการ
           </span>
           {includeArchived && !search.trim() && (
             <button
@@ -268,6 +411,7 @@ export default function Home() {
           )}
         </div>
       )}
+
       {loading ? (
         <div className="text-center py-20 text-gray-500">
           <div className="text-4xl mb-3 animate-pulse">🔍</div>
@@ -278,7 +422,8 @@ export default function Home() {
           <div className="text-5xl mb-3">🔍</div>
           <p className="text-lg font-medium text-gray-800">ไม่พบตำแหน่งที่ตรงกับเงื่อนไข</p>
           <button
-            onClick={() => { setSearch(''); setCategory('all'); setRegion('all') }}
+            type="button"
+            onClick={() => { setSearch(''); setCategory('all'); setRegion('all'); setOnlyToday(false) }}
             className="btn-secondary mt-4"
           >
             ล้างตัวกรอง
@@ -320,6 +465,7 @@ export default function Home() {
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-2 mt-8 flex-wrap">
               <button
+                type="button"
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
                 className="px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -340,6 +486,7 @@ export default function Home() {
                   ) : (
                     <button
                       key={item}
+                      type="button"
                       onClick={() => setPage(item)}
                       className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
                         page === item
@@ -353,6 +500,7 @@ export default function Home() {
                 )}
 
               <button
+                type="button"
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
                 className="px-3 py-1.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -368,14 +516,14 @@ export default function Home() {
         </>
       )}
 
-      {/* Advanced On-Page SEO Hub: Crawl Links, Exam Result Hub & Structured FAQ */}
+      {/* Advanced On-Page SEO Hub: Crawl Links, Monthly AI Articles Link & Structured FAQ */}
       <section aria-label="คำถามที่พบบ่อยและหมวดหมู่หางานราชการยอดนิยม" className="mt-10 pt-8 border-t border-slate-200/80 space-y-6">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900">
-            🔎 หมวดหมู่หางานราชการ สนามสอบยอดนิยม และประกาศผลสอบล่าสุด
+            🔎 หมวดหมู่หางานราชการ สนามสอบยอดนิยม และบทความเตรียมสอบรายเดือน
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-            ศูนย์รวมประกาศรับสมัครงานราชการล่าสุด พนักงานราชการ ลูกจ้างชั่วคราว รัฐวิสาหกิจ ท้องถิ่น (อบจ. เทศบาล อบต.) สถาบันการศึกษา โรงพยาบาลสังกัดกระทรวงสาธารณสุข สอบตำรวจ และศาลยุติธรรม พร้อมระบบติดตามรายชื่อผู้มีสิทธิ์สอบและประกาศผลสอบย้อนหลัง 1 ปีเต็ม
+            ศูนย์รวมประกาศรับสมัครงานราชการล่าสุด พนักงานราชการ ลูกจ้างชั่วคราว รัฐวิสาหกิจ ท้องถิ่น (อบจ. เทศบาล อบต.) สถาบันการศึกษา โรงพยาบาลสังกัดกระทรวงสาธารณสุข สอบตำรวจ และศาลยุติธรรม พร้อมระบบติดตามประกาศผลสอบ 1 ปีเต็ม คลังงานเก่าย้อนหลังสูงสุด 5 ปี และบทความวิเคราะห์สนามสอบอัปเดตทุกเดือน
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
             {[
@@ -391,6 +539,7 @@ export default function Home() {
                 key={tag.cat}
                 type="button"
                 onClick={() => {
+                  setOnlyToday(false)
                   setCategory(tag.cat)
                   setShowClosed(false)
                   scrollToJobs()
@@ -410,7 +559,7 @@ export default function Home() {
               to="/articles"
               className="text-xs px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-thai-blue font-medium hover:bg-blue-100 transition-colors"
             >
-              📚 เทคนิคเตรียมสอบราชการ →
+              📚 บทความเตรียมสอบรายเดือน →
             </Link>
             <Link
               to="/sources"

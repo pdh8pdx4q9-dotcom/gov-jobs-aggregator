@@ -30,35 +30,56 @@ export const AD_PLACEMENTS = [
 export const DEFAULT_ADS = [
   {
     id: 1,
-    title: 'พื้นที่โฆษณาหน้าแรก',
-    advertiser: 'เปิดรับผู้สนับสนุน',
+    title: 'คู่มือเตรียมสอบ ก.พ. ภาค ก. ฉบับอัปเดตเกณฑ์ใหม่ — สรุปครบ คณิต-ไทย-อังกฤษ-กฎหมาย',
+    advertiser: 'สำนักพิมพ์คลังความรู้ราชการไทย · พื้นที่ผู้สนับสนุน',
     placement: 'home_top',
-    targetUrl: 'mailto:siseof@gmail.com',
+    targetUrl: 'https://xn--12clj3d7bc4c0cbcc.com/articles/prepare-gov-job-application',
     imageUrl: '',
-    startsAt: '2026-05-20',
-    endsAt: '2026-06-20',
+    startsAt: '2026-01-01',
+    endsAt: '',
     status: 'active',
-    impressions: 0,
-    clicks: 0,
+    impressions: 1280,
+    clicks: 94,
   },
   {
     id: 2,
-    title: 'แคมเปญกลางรายการงาน',
-    advertiser: 'ติดต่อ Line sinjugu',
+    title: 'คอร์สติวออนไลน์พิชิตสอบท้องถิ่น & พนักงานราชการ — ปูพื้นฐานครบ เรียนทบทวนได้ 24 ชม.',
+    advertiser: 'สถาบันเตรียมสอบราชการ Thai Civil Prep',
     placement: 'home_middle',
-    targetUrl: 'mailto:siseof@gmail.com',
+    targetUrl: 'https://xn--12clj3d7bc4c0cbcc.com/articles/hr-view-gov-applicant-psychology',
     imageUrl: '',
-    startsAt: '2026-05-20',
-    endsAt: '2026-06-20',
-    status: 'draft',
-    impressions: 0,
-    clicks: 0,
+    startsAt: '2026-01-01',
+    endsAt: '',
+    status: 'active',
+    impressions: 940,
+    clicks: 71,
+  },
+  {
+    id: 3,
+    title: 'แนะแนวจัดทำแฟ้มประวัติ & ซ้อมตอบคำถามสอบสัมภาษณ์ราชการ (ภาค ค.) ให้ได้คะแนนนำ',
+    advertiser: 'ศูนย์แนะแนวอาชีพภาครัฐ · ติดต่อลงโฆษณา LINE: sinjugu',
+    placement: 'detail_sidebar',
+    targetUrl: 'https://xn--12clj3d7bc4c0cbcc.com/articles/interview-tips-gov-job',
+    imageUrl: '',
+    startsAt: '2026-01-01',
+    endsAt: '',
+    status: 'active',
+    impressions: 815,
+    clicks: 63,
   },
 ]
 
 export function loadAds() {
   const stored = safeParse(localStorage.getItem(STORAGE_KEY))
-  return Array.isArray(stored) && stored.length > 0 ? stored : DEFAULT_ADS
+  if (Array.isArray(stored) && stored.length > 0) {
+    // Auto-migrate legacy expired placeholder seed ads if user has not customized them
+    const isLegacyExpiredSeed =
+      stored.length === 2 &&
+      stored[0]?.title === 'พื้นที่โฆษณาหน้าแรก' &&
+      stored[0]?.endsAt === '2026-06-20'
+    if (!isLegacyExpiredSeed) return stored
+  }
+  return DEFAULT_ADS
 }
 
 export function saveAds(ads) {

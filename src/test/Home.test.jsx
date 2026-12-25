@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Home from '../pages/Home'
 
@@ -63,5 +63,8 @@ describe('Home', () => {
     expect(screen.queryByText(/DB ingest/)).not.toBeInTheDocument()
     expect(screen.queryByText(/รวม 66 ตำแหน่ง/)).not.toBeInTheDocument()
     expect(screen.queryByText(/คัดกรองเฉพาะประกาศจากเว็บไซต์หน่วยงานภาครัฐโดยตรง/)).not.toBeInTheDocument()
+    // Clicking ✨ วันนี้อัปเดตใหม่ opens the dedicated newly-added jobs filter view (#1)
+    fireEvent.click(screen.getByRole('button', { name: /วันนี้อัปเดตใหม่ 14 ตำแหน่ง/ }))
+    expect(screen.getByText(/รายการตำแหน่งงานใหม่ที่เพิ่งเพิ่ม\/อัปเดตล่าสุด/)).toBeInTheDocument()
   })
 })

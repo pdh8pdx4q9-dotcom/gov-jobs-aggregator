@@ -4,6 +4,8 @@ const { isCompetitorUrl, withCanonicalApplyUrl } = require('./jobLinks')
 const { resolveAndDownloadAgencyLogo, resolveCuratedAgencyLogo } = require('./agencyLogos')
 const { getSourceParser, discoverSource } = require('./govJobIntelligence')
 const { loadMasterCsvRecords } = require('./masterSources')
+const { ensureMonthlyArticleGenerated } = require('./monthlyArticleAgent')
+const { syncDailyJobFairs } = require('./jobFairScraper')
 
 const PUBLIC_DATA_DIR = path.resolve(__dirname, '..', 'public', 'data')
 
@@ -31,6 +33,15 @@ function isExpiredOverOneYear(deadlineStr, now = new Date()) {
   if (Number.isNaN(deadline.getTime())) return false
   const cutoff = new Date(now)
   cutoff.setFullYear(cutoff.getFullYear() - 1)
+  return deadline < cutoff
+}
+
+function isExpiredOverFiveYears(deadlineStr, now = new Date()) {
+  if (!deadlineStr) return false
+  const deadline = new Date(deadlineStr)
+  if (Number.isNaN(deadline.getTime())) return false
+  const cutoff = new Date(now)
+  cutoff.setFullYear(cutoff.getFullYear() - 5)
   return deadline < cutoff
 }
 
@@ -206,14 +217,14 @@ async function buildCloudSnapshots() {
     }
   }
 
-  // Also load existing archived-jobs.json so >3-month archive accumulates over time
+  // Also load existing archived-jobs.json (retaining 1-5 years; purging > 5 years per annual retention policy)
   try {
     const prevArchRaw = await fs.readFile(path.join(PUBLIC_DATA_DIR, 'archived-jobs.json'), 'utf8')
     const prevArch = JSON.parse(prevArchRaw)
     if (Array.isArray(prevArch?.jobs)) {
       const archIds = new Set(archivedJobs.map((j) => String(j.id)))
       for (const oldJob of prevArch.jobs) {
-        if (!archIds.has(String(oldJob.id))) {
+        if (!archIds.has(String(oldJob.id)) && !isExpiredOverFiveYears(oldJob.deadline, now)) {
           archivedJobs.push(oldJob)
           archIds.add(String(oldJob.id))
         }
@@ -222,6 +233,9 @@ async function buildCloudSnapshots() {
   } catch {
     // first run
   }
+  const purgedFilteredArchive = archivedJobs.filter((j) => !isExpiredOverFiveYears(j.deadline, now))
+  archivedJobs.length = 0
+  archivedJobs.push(...purgedFilteredArchive)
 
   const openJobsCount = activeJobs.filter((j) => isOpenJob(j.deadline, now)).length
   const totalPositionsCount = activeJobs.reduce((sum, j) => sum + (Number(j.positions) || 0), 0)
@@ -318,6 +332,10 @@ async function buildCloudSnapshots() {
   await fs.writeFile(path.join(PUBLIC_DATA_DIR, 'archived-jobs.json'), JSON.stringify(archivedPayload, null, 2), 'utf8')
   await fs.writeFile(path.join(PUBLIC_DATA_DIR, 'cloud-report.json'), JSON.stringify(cloudReport, null, 2), 'utf8')
 
+  // Generate 1 monthly AI career article (if current month not yet written) & scrape daily real Job Fairs
+  const articleReport = await ensureMonthlyArticleGenerated({ activeJobs, now })
+  const jobFairReport = await syncDailyJobFairs({ now })
+
   console.log(
     JSON.stringify(
       {
@@ -327,6 +345,8 @@ async function buildCloudSnapshots() {
         openJobs: openJobsCount,
         archivedJobs: archivedJobs.length,
         masterSources: masterRecords.length,
+        monthlyArticle: articleReport,
+        upcomingJobFairs: jobFairReport.upcomingFairs.length,
       },
       null,
       2,

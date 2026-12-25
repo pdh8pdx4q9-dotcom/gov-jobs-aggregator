@@ -12,11 +12,14 @@ const {
   recordMasterSourceRunResult,
 } = require('./masterSources')
 const {
-  archiveExpiredJobsOverThreeMonths,
+  archiveExpiredJobsOverOneYear,
   createArchivePool,
   ensureArchiveSchemaAndIndexes,
   ensureTempArchiveDatabaseExists,
+  purgeArchivedJobsOverFiveYears,
 } = require('./archiveDb')
+const { ensureMonthlyArticleGenerated } = require('./monthlyArticleAgent')
+const { syncDailyJobFairs } = require('./jobFairScraper')
 
 const DEFAULT_MORNING_TIME = '07:00'
 const DEFAULT_TIMEZONE = 'Asia/Bangkok'
@@ -280,7 +283,7 @@ async function executeMorningUpdate({
     // 5. Purge any competitor links and backfill official agency logos
     const maintenance = await cleanCompetitorsAndBackfillLogos(pool, { downloadLogos })
 
-    // 6. Move jobs expired > 3 months out of main website DB into gov_jobs_temp_archive
+    // 6. Move jobs expired > 1 year into gov_jobs_temp_archive and run annual > 5-year purge sweep
     let targetArchivePool = archivePool
     if (!targetArchivePool) {
       await ensureTempArchiveDatabaseExists()
@@ -288,10 +291,18 @@ async function executeMorningUpdate({
       targetArchivePool = ownArchivePool
     }
     await ensureArchiveSchemaAndIndexes(targetArchivePool)
-    const archiveReport = await archiveExpiredJobsOverThreeMonths(pool, targetArchivePool)
+    const archiveReport = await archiveExpiredJobsOverOneYear(pool, targetArchivePool)
+    const annualPurgeReport = await purgeArchivedJobsOverFiveYears(targetArchivePool)
 
     // 7. Export static JSON feed snapshot for static/CDN/Hostinger fallback
     const snapshotFile = await exportLiveJobsSnapshot(pool, targetArchivePool)
+
+    // 8. Monthly AI Career Article Writer (1 new article/month) & Daily Real Job Fair Scraper
+    const { rows: activeSampleRows } = await pool
+      .query(`SELECT title, department, positions, deadline FROM jobs WHERE deadline IS NULL OR deadline >= CURRENT_DATE ORDER BY positions DESC NULLS LAST LIMIT 60`)
+      .catch(() => ({ rows: [] }))
+    const articleReport = await ensureMonthlyArticleGenerated({ activeJobs: activeSampleRows })
+    const jobFairReport = await syncDailyJobFairs()
 
     const totals = ingestSummary.results.reduce(
       (acc, item) => ({
@@ -311,6 +322,9 @@ async function executeMorningUpdate({
       ...totals,
       ...maintenance,
       ...archiveReport,
+      ...annualPurgeReport,
+      monthlyArticle: articleReport,
+      activeJobFair: jobFairReport?.activePopupFair?.title || null,
       probedPendingSources: discoveryProbe.probed,
       snapshotFile,
       results: ingestSummary.results,

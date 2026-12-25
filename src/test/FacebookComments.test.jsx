@@ -15,19 +15,8 @@ describe('FacebookComments', () => {
     delete globalThis.FB
   })
 
-  it('shows a production configuration fallback when Facebook app id is missing', () => {
+  it('auto-connects Facebook comments plugin by default even without manual app id', () => {
     vi.stubEnv('VITE_FACEBOOK_APP_ID', '')
-
-    render(<FacebookComments job={job} />)
-
-    expect(screen.getByRole('heading', { name: /ความคิดเห็นเกี่ยวกับตำแหน่งนี้/i })).toBeInTheDocument()
-    expect(screen.getByText('รอเชื่อมต่อ Facebook')).toBeInTheDocument()
-    expect(screen.getByText(/ระบบความคิดเห็นจะเปิดหลังยืนยัน Facebook App/)).toBeInTheDocument()
-    expect(document.getElementById('facebook-jssdk')).not.toBeInTheDocument()
-  })
-
-  it('renders Facebook comments plugin markup and loads the SDK when configured', () => {
-    vi.stubEnv('VITE_FACEBOOK_APP_ID', '123456789')
     globalThis.FB = {
       XFBML: {
         parse: vi.fn(),
@@ -37,16 +26,25 @@ describe('FacebookComments', () => {
     const { container } = render(<FacebookComments job={job} />)
 
     const plugin = container.querySelector('.fb-comments')
-    expect(screen.getByText('Facebook พร้อมใช้งาน')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /ความคิดเห็นเกี่ยวกับตำแหน่งนี้/i })).toBeInTheDocument()
+    expect(screen.getByText('Facebook เชื่อมต่ออัตโนมัติ')).toBeInTheDocument()
     expect(plugin).toHaveAttribute('data-href', 'https://หางานราชการ.com/job/999')
     expect(plugin).toHaveAttribute('data-numposts', '6')
 
     const script = document.getElementById('facebook-jssdk')
-    expect(script).toHaveAttribute('src', expect.stringContaining('connect.facebook.net/th_TH/sdk.js'))
-    expect(script).toHaveAttribute('src', expect.stringContaining('appId=123456789'))
+    expect(script).toHaveAttribute('src', expect.stringContaining('connect.facebook.net/th_TH/sdk.js#xfbml=1'))
     expect(document.getElementById('fb-root')).toBeInTheDocument()
 
     fireEvent.load(script)
     expect(globalThis.FB.XFBML.parse).toHaveBeenCalled()
+  })
+
+  it('shows disabled state when VITE_FACEBOOK_COMMENTS_ENABLED is explicitly false', () => {
+    vi.stubEnv('VITE_FACEBOOK_COMMENTS_ENABLED', 'false')
+
+    render(<FacebookComments job={job} />)
+
+    expect(screen.getByText('ปิดการแสดงความคิดเห็นชั่วคราว')).toBeInTheDocument()
+    expect(document.getElementById('facebook-jssdk')).not.toBeInTheDocument()
   })
 })

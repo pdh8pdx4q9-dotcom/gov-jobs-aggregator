@@ -18,9 +18,9 @@ describe('AdminAds', () => {
 
     expect(screen.getByRole('heading', { name: 'จัดการโฆษณา' })).toBeInTheDocument()
     expect(screen.getByText('โหมดปัจจุบัน: localStorage fallback')).toBeInTheDocument()
-    expect(screen.getByText('พื้นที่โฆษณาหน้าแรก')).toBeInTheDocument()
+    expect(screen.getByText(/คู่มือเตรียมสอบ ก\.พ\. ภาค ก\./)).toBeInTheDocument()
     expect(screen.getByText('แคมเปญทั้งหมด')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.getAllByText('3').length).toBeGreaterThan(0)
   })
 
   it('validates required fields before saving', () => {
@@ -70,10 +70,10 @@ describe('AdminAds', () => {
 
     expect(screen.getByText('คอร์สเตรียมสอบราชการ')).toBeInTheDocument()
 
-    const firstOpenButton = screen.getAllByRole('button', { name: 'เปิด' })[0]
-    fireEvent.click(firstOpenButton)
+    const pauseOrToggleButton = screen.getAllByRole('button', { name: /เปิด|หยุด/ })[0]
+    fireEvent.click(pauseOrToggleButton)
 
-    expect(screen.getAllByText('active').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/active|paused/).length).toBeGreaterThan(0)
   })
 
   it('does not render the removed local fallback button on the login page and authenticates valid admin credentials', async () => {

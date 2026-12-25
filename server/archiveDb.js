@@ -246,6 +246,24 @@ async function archiveExpiredJobsOverOneYear(mainPool, archivePool) {
   }
 }
 
+async function purgeArchivedJobsOverFiveYears(archivePool) {
+  await ensureArchiveSchemaAndIndexes(archivePool)
+
+  const deleteRes = await archivePool.query(
+    `DELETE FROM archived_jobs
+     WHERE COALESCE(deadline, archived_at::date) < (CURRENT_DATE - INTERVAL '5 years')`,
+  )
+  const purgedCount = deleteRes.rowCount || 0
+  if (purgedCount > 0) {
+    await archivePool.query(`ANALYZE archived_jobs`)
+  }
+  const countRes = await archivePool.query(`SELECT COUNT(*)::int AS total FROM archived_jobs`)
+  return {
+    purgedOverFiveYears: purgedCount,
+    remainingInTempArchive: countRes.rows[0]?.total || 0,
+  }
+}
+
 async function searchTempArchivedJobs(
   archivePool,
   { q = '', category = 'all', region = 'all', limit = 100 } = {},
@@ -312,6 +330,7 @@ module.exports = {
   DEFAULT_ARCHIVE_DB_NAME,
   archiveExpiredJobsOverOneYear,
   archiveExpiredJobsOverThreeMonths: archiveExpiredJobsOverOneYear,
+  purgeArchivedJobsOverFiveYears,
   buildDbConfig,
   createArchivePool,
   ensureArchiveSchemaAndIndexes,

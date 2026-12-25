@@ -20,6 +20,8 @@ const {
   getVisitorAnalyticsReport,
   recordVisitorEvent,
 } = require('./visitorAnalytics')
+const { ensureMonthlyArticleGenerated, loadExistingGeneratedArticles } = require('./monthlyArticleAgent')
+const { syncDailyJobFairs } = require('./jobFairScraper')
 const {
   createArchivePool,
   ensureArchiveSchemaAndIndexes,
@@ -234,6 +236,38 @@ app.get('/api/jobs/:id', async (req, res) => {
     return res.status(404).json({ error: 'Not found' })
   } catch {
     return res.status(500).json({ error: 'Database error' })
+  }
+})
+
+// GET /api/articles — monthly AI-generated career articles
+app.get('/api/articles', async (req, res) => {
+  try {
+    let articles = await loadExistingGeneratedArticles()
+    if (!articles.length) {
+      await ensureMonthlyArticleGenerated()
+      articles = await loadExistingGeneratedArticles()
+    }
+    res.json({ articles })
+  } catch {
+    res.json({ articles: [] })
+  }
+})
+
+// GET /api/job-fairs — real daily-scraped upcoming Job Fairs (truth-first: null when none active)
+app.get('/api/job-fairs', async (req, res) => {
+  const fsPromises = require('fs/promises')
+  const pathMod = require('path')
+  const fairsPath = pathMod.resolve(__dirname, '..', 'public', 'data', 'job-fairs.json')
+  try {
+    const raw = await fsPromises.readFile(fairsPath, 'utf8')
+    return res.json(JSON.parse(raw))
+  } catch {
+    try {
+      const fresh = await syncDailyJobFairs()
+      return res.json(fresh)
+    } catch {
+      return res.json({ activePopupFair: null, upcomingFairs: [] })
+    }
   }
 })
 
@@ -530,6 +564,8 @@ async function bootstrapDatabaseResources() {
     await ensureAnalyticsSchema(pool)
     await ensureTempArchiveDatabaseExists()
     await ensureArchiveSchemaAndIndexes(archivePool)
+    await ensureMonthlyArticleGenerated().catch(() => {})
+    await syncDailyJobFairs().catch(() => {})
   } catch (err) {
     console.warn('Database bootstrap warning:', err.message)
   }

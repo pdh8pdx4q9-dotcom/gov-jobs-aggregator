@@ -48,7 +48,7 @@ export const SOURCES = [
     url: 'https://www.dopa.go.th/',
     resultUrl: 'https://www.dopa.go.th/',
     logo: '🗺️',
-    logoUrl: '/logos/agencies/dopa.go.th.png',
+    logoUrl: '/logos/agencies/ocsc-seal-125.png',
     category: 'central',
   },
   {
@@ -68,7 +68,7 @@ export const SOURCES = [
     url: 'https://www.rd.go.th/',
     resultUrl: 'https://www.rd.go.th/',
     logo: '💼',
-    logoUrl: '/logos/agencies/rd.go.th.png',
+    logoUrl: '/logos/agencies/ocsc-seal-031.png',
     category: 'central',
   },
   {
@@ -98,7 +98,7 @@ export const SOURCES = [
     url: 'https://www.moe.go.th/',
     resultUrl: 'https://www.moe.go.th/',
     logo: '🎓',
-    logoUrl: '/logos/agencies/moe.go.th.webp',
+    logoUrl: '/logos/agencies/moe.go.th.png?v=2',
     category: 'edu',
   },
   {
@@ -128,7 +128,7 @@ export const SOURCES = [
     url: 'https://www.rta.mi.th/',
     resultUrl: 'https://recruitment.rta.mi.th/',
     logo: '🎖️',
-    logoUrl: '/logos/agencies/rta.mi.th.png',
+    logoUrl: '/logos/agencies/rta.mi.th.png?v=2',
     category: 'police',
   },
   {
@@ -198,7 +198,7 @@ export const SOURCES = [
     url: 'https://www.thaipbs.or.th/career',
     resultUrl: 'https://www.thaipbs.or.th/career',
     logo: '📺',
-    logoUrl: '/logos/agencies/thaipbs.or.th.png',
+    logoUrl: '/logos/agencies/thaipbs.or.th.png?v=2',
     category: 'soe',
   },
   {

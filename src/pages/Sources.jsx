@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { SOURCES, CATEGORIES } from '../data/jobs'
 import { withBaseUrl } from '../utils/agencyLogos'
 import SEOHead from '../components/SEOHead'
+import BrandLogo from '../components/BrandLogo'
 
 export default function Sources() {
   const cats = CATEGORIES.filter(c => c.id !== 'all')
@@ -17,7 +18,10 @@ export default function Sources() {
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-thai-blue text-[11px] font-semibold border border-blue-100 mb-2">
             ✓ ตราสัญลักษณ์และลิงก์ทางการของหน่วยงานภาครัฐโดยตรง
           </span>
-          <h1 className="text-2xl font-bold text-gray-900">🌐 แหล่งสมัครงานราชการ & เว็บหน่วยงานต้นสังกัด</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2.5">
+            <BrandLogo className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            <span>แหล่งสมัครงานราชการ & เว็บหน่วยงานต้นสังกัด</span>
+          </h1>
           <p className="text-gray-600 text-xs sm:text-sm mt-1">
             รวมลิงก์เว็บไซต์ทางการ (.go.th / .or.th / .mi.th) สำหรับสมัครสอบและตรวจเช็คประกาศผลสอบโดยตรงจากแต่ละหน่วยงาน
           </p>

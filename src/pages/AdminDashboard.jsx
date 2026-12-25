@@ -317,9 +317,9 @@ export default function AdminDashboard() {
         />
         <KpiCard
           icon="📦"
-          label="คลังงานเก่า (หมดเขต > 1 ปี)"
+          label="คลังงานเก่า (1–5 ปี)"
           value={(kpi.archived_temp_db_jobs ?? 0).toLocaleString()}
-          sub="ซ่อนจากหน้าแรก · ค้นหาได้"
+          sub="เก็บไม่เกิน 5 ปี · กวาดลบรอบปีอัตโนมัติ"
           accent="text-amber-700"
         />
         <KpiCard
