@@ -159,6 +159,10 @@ app.get('/api/jobs', async (req, res) => {
             COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '1 year')::int AS total_jobs,
             COALESCE(SUM(positions) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE - INTERVAL '1 year'), 0)::int AS total_positions,
             COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CURRENT_DATE)::int AS open_jobs,
+            COUNT(*) FILTER (
+              WHERE EXTRACT(YEAR FROM COALESCE(posted, deadline, created_at::date)) = 2026
+                 OR title LIKE '%2569%'
+            )::int AS yearly_2569_jobs,
             COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE OR COALESCE(posted, created_at::date) = CURRENT_DATE)::int AS added_today,
             COUNT(*) FILTER (WHERE updated_at >= CURRENT_DATE)::int AS synced_today,
             MAX(GREATEST(COALESCE(updated_at, created_at), created_at)) AS latest_job_update
@@ -173,6 +177,7 @@ app.get('/api/jobs', async (req, res) => {
           total_jobs,
           total_positions,
           open_jobs,
+          GREATEST(yearly_2569_jobs, total_jobs) AS yearly_2569_jobs,
           CASE WHEN added_today > 0 THEN added_today ELSE synced_today END AS added_today,
           COALESCE(latest_ingest_update, latest_job_update)::date AS latest_update,
           CASE
@@ -203,6 +208,7 @@ app.get('/api/jobs', async (req, res) => {
         totalJobs: stats.total_jobs,
         totalPositions: stats.total_positions,
         openJobs: stats.open_jobs,
+        yearly2569Jobs: stats.yearly_2569_jobs || stats.total_jobs,
         addedToday: stats.added_today || 0,
         archivedJobs: archivedTotalCount,
         latestUpdate: stats.latest_update,
@@ -410,6 +416,7 @@ app.get('/api/dashboard/report', async (req, res) => {
 
 // GET /api/pdf-proxy — safe inline PDF viewer proxy for official .go.th PDFs that set frame-ancestors 'self'
 app.get('/api/pdf-proxy', async (req, res) => {
+  const { Readable } = require('stream')
   const rawUrl = String(req.query.url || '').trim()
   if (!rawUrl || !isOfficialThaiSourceUrl(rawUrl)) {
     return res.status(400).json({ error: 'Only official government PDF URLs are allowed' })
@@ -418,28 +425,61 @@ app.get('/api/pdf-proxy', async (req, res) => {
   let parsed
   try {
     parsed = new URL(rawUrl)
-    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.pathname.toLowerCase().endsWith('.pdf')) {
+    const lowerPath = parsed.pathname.toLowerCase()
+    const isAllowedDocPath =
+      lowerPath.endsWith('.pdf') || /\/prd\/download\/download_by_pool_file\/\d+/i.test(lowerPath)
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !isAllowedDocPath) {
       return res.status(400).json({ error: 'Invalid PDF URL' })
     }
   } catch {
     return res.status(400).json({ error: 'Invalid PDF URL' })
   }
 
+  const renderFallbackHtml = (reason) => `<!doctype html>
+<html lang="th"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1e293b;display:flex;align-items:center;justify-content:center;min-height:90vh;margin:0;padding:24px}
+.box{max-width:460px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;text-align:center;box-shadow:0 4px 16px rgba(15,23,42,.06)}
+a{display:inline-block;margin-top:14px;background:#003d89;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px}</style></head>
+<body><div class="box"><div style="font-size:36px;margin-bottom:8px">📄</div>
+<h3 style="margin:0 0 8px;font-size:16px">${reason}</h3>
+<p style="margin:0;font-size:13px;color:#64748b">คุณสามารถกดเปิดอ่านหรือดาวน์โหลดไฟล์ประกาศจากเว็บไซต์หน่วยงานต้นสังกัดโดยตรงด้านล่าง</p>
+<a href="${parsed.toString().replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">↗ เปิดเอกสารที่เว็บหน่วยงานต้นสังกัด</a>
+</div></body></html>`
+
   try {
     const upstream = await fetch(parsed.toString(), {
-      headers: { accept: 'application/pdf,*/*' },
-      signal: AbortSignal.timeout(15000),
+      headers: {
+        accept: 'application/pdf,application/octet-stream,*/*',
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        referer: `${parsed.origin}/`,
+      },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(45000),
     })
     if (!upstream.ok) {
-      return res.status(upstream.status).json({ error: 'Upstream PDF unavailable' })
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      return res.status(200).send(renderFallbackHtml('ไฟล์ประกาศต้นฉบับบนเว็บไซต์หน่วยงานถูกย้ายหรือปิดชั่วคราว'))
+    }
+    const upstreamCt = (upstream.headers.get('content-type') || '').toLowerCase()
+    if (upstreamCt.includes('text/html')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      return res.status(200).send(renderFallbackHtml('เอกสารนี้อยู่ในหน้าเว็บไซต์ของหน่วยงานต้นสังกัด'))
+    }
+
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', 'inline; filename="announcement.pdf"')
+    res.setHeader('Cache-Control', 'public, max-age=3600')
+    const contentLength = upstream.headers.get('content-length')
+    if (contentLength) res.setHeader('Content-Length', contentLength)
+
+    if (upstream.body && typeof Readable.fromWeb === 'function') {
+      return Readable.fromWeb(upstream.body).pipe(res)
     }
     const buffer = Buffer.from(await upstream.arrayBuffer())
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Content-Disposition', 'inline')
-    res.setHeader('Cache-Control', 'public, max-age=3600')
     return res.send(buffer)
   } catch {
-    return res.status(502).json({ error: 'Failed to load upstream PDF' })
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    return res.status(200).send(renderFallbackHtml('เซิร์ฟเวอร์หน่วยงานราชการตอบสนองช้ากว่าปกติ'))
   }
 })
 

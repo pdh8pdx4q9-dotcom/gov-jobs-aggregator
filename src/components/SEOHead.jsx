@@ -4,10 +4,16 @@ import { buildSeoMeta, buildStructuredData, toAsciiCanonicalUrl, toCanonicalUrl 
 
 const SITE_NAME = 'หางานราชการ.com'
 
-export default function SEOHead({ job = null, article = null, jobs = null, pathname: pathnameProp }) {
+export default function SEOHead({
+  job = null,
+  article = null,
+  jobs = null,
+  pathname: pathnameProp,
+  yearly2569Count = 0,
+}) {
   const location = useLocation()
   const pathname = pathnameProp ?? location.pathname
-  const meta = buildSeoMeta(pathname, job, article)
+  const meta = buildSeoMeta(pathname, job, article, { yearly2569Count })
 
   useEffect(() => {
     const canonicalUrl = toCanonicalUrl(meta.canonicalPath)
@@ -46,9 +52,9 @@ export default function SEOHead({ job = null, article = null, jobs = null, pathn
     setAlternateHreflang('x-default', asciiUrl)
 
     // Schema.org JSON-LD Structured Data (Google Jobs, ItemList, FAQPage, BreadcrumbList, WebSite)
-    const schemas = buildStructuredData(pathname, job, article, jobs || [])
+    const schemas = buildStructuredData(pathname, job, article, jobs || [], { yearly2569Count })
     syncJsonLdScripts(schemas)
-  }, [pathname, job, article, jobs, meta.title, meta.description, meta.keywords, meta.robots, meta.type, meta.canonicalPath, meta.image])
+  }, [pathname, job, article, jobs, yearly2569Count, meta.title, meta.description, meta.keywords, meta.robots, meta.type, meta.canonicalPath, meta.image])
 
   return null
 }

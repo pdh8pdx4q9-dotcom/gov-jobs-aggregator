@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/inject-seo-counts.js && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "sitemap": "node scripts/generate-sitemap.js",
+    "sitemap": "node scripts/generate-sitemap.js && node scripts/inject-seo-counts.js",
     "test": "vitest run",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getJobPdfDocument } from '../utils/jobDocuments'
+import { getEmbeddablePdfUrl, getJobPdfDocument } from '../utils/jobDocuments'
 
 describe('getJobPdfDocument', () => {
   it('returns a direct PDF document field', () => {
@@ -21,6 +21,27 @@ describe('getJobPdfDocument', () => {
     })).toEqual({
       title: 'ใบสมัคร',
       url: 'https://example.go.th/jobs/form.pdf',
+    })
+  })
+
+  it('recognizes Google Drive PDF announcements and DOE download_by_pool_file PDFs', () => {
+    const gdriveDoc = getJobPdfDocument({
+      url: 'https://drive.google.com/file/d/1SUpbQ71FFfMyOxWvKgJ04JTaz8E9j7ZW/view?usp=sharing',
+    })
+    expect(gdriveDoc).toEqual({
+      title: 'ประกาศรับสมัครฉบับ PDF',
+      url: 'https://drive.google.com/file/d/1SUpbQ71FFfMyOxWvKgJ04JTaz8E9j7ZW/view?usp=sharing',
+    })
+    expect(getEmbeddablePdfUrl(gdriveDoc.url)).toBe(
+      'https://drive.google.com/file/d/1SUpbQ71FFfMyOxWvKgJ04JTaz8E9j7ZW/preview',
+    )
+
+    const doeDoc = getJobPdfDocument({
+      url: 'https://www.doe.go.th/prd/download/download_by_pool_file/123456',
+    })
+    expect(doeDoc).toEqual({
+      title: 'ประกาศรับสมัครฉบับ PDF',
+      url: 'https://www.doe.go.th/prd/download/download_by_pool_file/123456',
     })
   })
 

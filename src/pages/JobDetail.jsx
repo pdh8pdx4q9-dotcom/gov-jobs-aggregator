@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { SOURCES, getDaysLeft, getStatus } from '../data/jobs'
 import { useFavorites } from '../hooks/useFavorites'
 import { useJob } from '../hooks/useJob'
 import { useJobs } from '../hooks/useJobs'
-import { getEmbeddablePdfUrl, getJobPdfDocument } from '../utils/jobDocuments'
+import {
+  extractGoogleDriveFileId,
+  getEmbeddablePdfUrl,
+  getJobPdfDocument,
+  isFrameBlockedPdfHost,
+} from '../utils/jobDocuments'
 import { cleanField } from '../utils/formatField'
 import { getApplyUrl } from '../utils/jobLinks'
+import { buildJobDetailInsights } from '../utils/jobRecap'
 import {
   getExamStage,
   getExamStageMeta,
@@ -25,7 +31,9 @@ export default function JobDetail() {
   const { isFav, toggle } = useFavorites()
   const { isWatching, toggleWatch } = useExamWatchlist()
   const [pdfFullscreen, setPdfFullscreen] = useState(false)
+  const [pdfReloadKey, setPdfReloadKey] = useState(0)
   const { job, loading, error, fromApi } = useJob(id)
+  const insights = useMemo(() => buildJobDetailInsights(job), [job])
 
   useEffect(() => {
     if (!job?.id) return
@@ -84,6 +92,10 @@ export default function JobDetail() {
   const watchingExam = isWatching(job.id)
   const pdfDocument = getJobPdfDocument(job)
   const embedPdfUrl = pdfDocument ? getEmbeddablePdfUrl(pdfDocument.url) : ''
+  const isGoogleDrivePdf = pdfDocument ? Boolean(extractGoogleDriveFileId(pdfDocument.url)) : false
+  const isCloudProxiedPdf = pdfDocument
+    ? isFrameBlockedPdfHost(pdfDocument.url) && embedPdfUrl.includes('docs.google.com/viewer')
+    : false
   const relatedJobs = categoryJobs.filter(item => item.id !== job.id).slice(0, 3)
 
   return (
@@ -128,40 +140,53 @@ export default function JobDetail() {
 
         {/* Status */}
         <div className={`flex items-center gap-3 p-3 rounded-xl mb-5 ${
+          examStage === 'result_announced' ? 'bg-emerald-50 border border-emerald-200' :
+          examStage === 'shortlist_announced' ? 'bg-indigo-50 border border-indigo-200' :
           status === 'closed' ? 'bg-red-50 border border-red-100' :
           status === 'soon' ? 'bg-yellow-50 border border-yellow-100' :
           'bg-green-50 border border-green-100'
         }`}>
           <span className="text-lg">
-            {status === 'closed' ? '🔴' : status === 'soon' ? '⚡' : '🟢'}
+            {examStage === 'result_announced' ? '🏆' :
+             examStage === 'shortlist_announced' ? '📋' :
+             status === 'closed' ? '🔴' :
+             status === 'soon' ? '⚡' : '🟢'}
           </span>
           <div>
             <p className={`text-sm font-semibold ${
+              examStage === 'result_announced' ? 'text-emerald-800' :
+              examStage === 'shortlist_announced' ? 'text-indigo-800' :
               status === 'closed' ? 'text-red-700' :
               status === 'soon' ? 'text-yellow-700' :
               'text-green-700'
             }`}>
-              {status === 'closed' ? 'ปิดรับสมัครแล้ว' :
+              {examStage === 'result_announced' ? 'ประกาศผลสอบ / ขึ้นบัญชีผู้ผ่านการคัดเลือกแล้ว' :
+               examStage === 'shortlist_announced' ? 'ประกาศรายชื่อผู้มีสิทธิ์สอบ / กำหนดวันสอบแล้ว' :
+               status === 'closed' ? 'ปิดรับสมัครแล้ว' :
                status === 'soon' ? `เหลือเวลา ${daysLeft} วัน!` :
                'เปิดรับสมัคร'}
             </p>
             <p className="text-xs text-gray-600">
-              หมดเขต: {job.deadline ? new Date(job.deadline).toLocaleDateString('th-TH', {
-                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-              }) : 'ตามประกาศ'}
+              {insights?.applicationPeriod
+                ? `ช่วงวันรับสมัคร: ${insights.applicationPeriod}`
+                : `หมดเขต: ${job.deadline ? new Date(job.deadline).toLocaleDateString('th-TH', {
+                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                  }) : 'ตามประกาศ'}`}
             </p>
           </div>
         </div>
 
-        {/* Info grid */}
-        <div className="grid grid-cols-2 gap-3 mb-5">
+        {/* Info grid (with Application Period, Age, Gender, Education, Location) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
           {[
+            { icon: '🗓️', label: 'ช่วงวันที่เปิดรับสมัคร', value: insights?.applicationPeriod || '' },
             { icon: '👥', label: 'จำนวนที่รับ', value: job.positions ? `${job.positions} อัตรา` : '' },
-            { icon: '💰', label: 'เงินเดือน', value: cleanField(job.salary) },
-            { icon: '📍', label: 'สถานที่ปฏิบัติงาน', value: cleanField(job.location) },
-            { icon: '🎓', label: 'วุฒิการศึกษา', value: cleanField(job.education) },
-            { icon: '🏷️', label: 'ประเภท', value: cleanField(job.type) },
-            { icon: '📋', label: 'แหล่งข้อมูล', value: cleanField(job.source) },
+            { icon: '🎂', label: 'อายุที่เปิดรับสมัคร', value: insights?.ageRequirement || '' },
+            { icon: '⚧️', label: 'เพศที่เปิดรับสมัคร', value: insights?.genderRequirement || '' },
+            { icon: '🎓', label: 'วุฒิการศึกษา', value: insights?.educationLabel || cleanField(job.education) },
+            { icon: '📍', label: 'สถานที่ปฏิบัติงาน', value: insights?.locationLabel || cleanField(job.location) },
+            { icon: '💰', label: 'เงินเดือน / ค่าตอบแทน', value: cleanField(job.salary) || 'ตามโครงสร้างหน่วยงาน' },
+            { icon: '🏷️', label: 'ประเภทตำแหน่ง', value: cleanField(job.type) || 'ตามประกาศรับสมัคร' },
           ].map(item => (
             <div key={item.label} className="bg-gray-50 border border-gray-100 rounded-xl p-3">
               <p className="text-xs text-gray-500 mb-1 flex items-center gap-1">
@@ -172,13 +197,52 @@ export default function JobDetail() {
           ))}
         </div>
 
+        {/* Quick Qualification & Career Recap Set (#3) */}
+        {insights?.recap && (
+          <section className="mb-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-blue-50/60 to-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="text-sm sm:text-base font-extrabold text-thai-blue flex items-center gap-1.5">
+                <span>✨</span> สรุปคุณสมบัติ & เส้นทางตำแหน่งแบบย่อ (Quick Recap)
+              </h3>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-thai-blue shrink-0">
+                อ่านเข้าใจง่ายใน 30 วินาที
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="rounded-xl bg-white border border-indigo-100 p-3">
+                <p className="text-xs font-bold text-indigo-900 mb-1">🎖️ ถ้าสอบติดจะได้เป็นอะไร?</p>
+                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                  {insights.recap.careerOutcome}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white border border-indigo-100 p-3">
+                <p className="text-xs font-bold text-emerald-900 mb-1">🎓 สาขาที่เปิดรับ & เงื่อนไข ก.พ. ภาค ก.</p>
+                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                  {insights.recap.acceptedMajors}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white border border-indigo-100 p-3">
+                <p className="text-xs font-bold text-amber-900 mb-1">📝 วิชาที่ต้องสอบ / หลักสูตรคัดเลือก</p>
+                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                  {insights.recap.examSubjects}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Requirements */}
-        <div className="mb-5">
-          <h3 className="text-sm font-semibold text-gray-800 mb-2">📌 คุณสมบัติ</h3>
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 min-h-[2.75rem]">
-            <p className="text-sm text-gray-800 whitespace-pre-line">{cleanField(job.requirements)}</p>
+        {cleanField(job.requirements) && (
+          <div className="mb-5">
+            <h3 className="text-sm font-semibold text-gray-800 mb-2">📌 รายละเอียดคุณสมบัติฉบับเต็ม</h3>
+            <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 min-h-[2.75rem]">
+              <p className="text-sm text-gray-800 whitespace-pre-line leading-relaxed">{cleanField(job.requirements)}</p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Tags */}
         <div className="flex flex-wrap gap-2 mb-5">
@@ -193,7 +257,9 @@ export default function JobDetail() {
               <div>
                 <h3 className="text-base font-bold text-red-900">📄 เอกสารประกาศรับสมัคร PDF</h3>
                 <p className="mt-0.5 text-xs text-red-700">
-                  กดปุ่ม &ldquo;ขยายอ่านเต็มจอ&rdquo; เพื่ออ่านรายละเอียดประกาศขนาดใหญ่เต็มหน้าจอ
+                  {isGoogleDrivePdf
+                    ? 'เอกสารต้นฉบับบน Google Drive ของหน่วยงาน · รองรับขยายอ่านเต็มจอทุกอุปกรณ์'
+                    : 'กดปุ่ม “ขยายอ่านเต็มจอ” หรือกด “เปิด PDF” เพื่อเปิดอ่านไฟล์ต้นฉบับโดยตรงทันที'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -204,18 +270,43 @@ export default function JobDetail() {
                 >
                   ⛶ ขยายอ่านเต็มจอ
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfReloadKey(prev => prev + 1)}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold border border-red-200 bg-white text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+                >
+                  ↻ รีโหลด PDF
+                </button>
                 <a
                   href={pdfDocument.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-secondary justify-center border border-red-200 bg-white text-red-700 hover:bg-red-100"
                 >
-                  เปิด PDF
+                  เปิด PDF ↗
                 </a>
               </div>
             </div>
+
+            {isCloudProxiedPdf && (
+              <div className="mb-2.5 rounded-xl bg-white/90 border border-red-200 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+                <span>
+                  💡 หากไฟล์ประกาศจากเซิร์ฟเวอร์ราชการมีขนาดใหญ่เกิน 15 MB จนพรีวิวโหลดช้า สามารถกดเปิดไฟล์ต้นฉบับตรงได้เลย
+                </span>
+                <a
+                  href={pdfDocument.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-red-700 hover:underline shrink-0"
+                >
+                  📄 เปิดไฟล์ PDF ต้นฉบับตรง (เร็วที่สุด) →
+                </a>
+              </div>
+            )}
+
             <div className="relative overflow-hidden rounded-xl border border-red-200 bg-white shadow-inner">
               <iframe
+                key={`inline-pdf-${pdfReloadKey}`}
                 title={pdfDocument.title}
                 src={embedPdfUrl}
                 className="h-[72vh] min-h-[580px] w-full"

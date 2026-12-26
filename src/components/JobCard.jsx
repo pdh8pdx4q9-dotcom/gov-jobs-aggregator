@@ -14,7 +14,21 @@ const CAT_COLORS = {
   judge:     { bg: 'bg-indigo-50', border: 'border-l-indigo-500', icon: 'bg-indigo-100' },
 }
 
-function StatusBadge({ deadline }) {
+function StatusBadge({ deadline, examStage }) {
+  if (examStage === 'result_announced') {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+        ประกาศผลสอบ
+      </span>
+    )
+  }
+  if (examStage === 'shortlist_announced') {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800">
+        ประกาศรายชื่อสอบ
+      </span>
+    )
+  }
   const status = getStatus(deadline)
   const days = getDaysLeft(deadline)
   if (status === 'closed') return <span className="tag-closed">หมดเขตรับสมัครแล้ว</span>
@@ -27,15 +41,18 @@ export default function JobCard({ job, isFav, onToggleFav }) {
   const colors = CAT_COLORS[job.category] || { bg: 'bg-white', border: 'border-l-gray-300', icon: 'bg-gray-100' }
   const status = getStatus(job.deadline)
   const examStage = getExamStage(job)
+  const isExamAnnouncement = examStage === 'result_announced' || examStage === 'shortlist_announced'
   const isArchived = Boolean(job.is_archived)
-  const isClosed = status === 'closed'
+  const isClosed = status === 'closed' && !isExamAnnouncement
   const deadlineText = job.deadline
     ? new Date(job.deadline).toLocaleDateString('th-TH', {
         day: 'numeric',
         month: 'short',
         year: '2-digit',
       })
-    : 'ตามประกาศ'
+    : isExamAnnouncement
+      ? 'เช็ครายละเอียดผลสอบ'
+      : 'ตามประกาศ'
 
   return (
     <article
@@ -99,9 +116,15 @@ export default function JobCard({ job, isFav, onToggleFav }) {
 
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="pointer-events-none flex items-center gap-2">
-          <StatusBadge deadline={job.deadline} />
+          <StatusBadge deadline={job.deadline} examStage={examStage} />
           <span className={`text-xs ${isClosed ? 'font-medium text-red-700' : 'text-gray-400'}`}>
-            {isClosed ? `หมดเขต ${deadlineText} รับสมัครแล้ว` : `หมดเขต ${deadlineText}`}
+            {isExamAnnouncement
+              ? (job.posted
+                  ? `ประกาศเมื่อ ${new Date(job.posted).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}`
+                  : deadlineText)
+              : isClosed
+                ? `หมดเขต ${deadlineText} รับสมัครแล้ว`
+                : `หมดเขต ${deadlineText}`}
           </span>
         </div>
         <button

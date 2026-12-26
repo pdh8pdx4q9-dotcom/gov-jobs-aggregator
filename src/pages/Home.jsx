@@ -9,6 +9,7 @@ import PublicAd from '../components/PublicAd'
 import SEOHead from '../components/SEOHead'
 import BrandLogo from '../components/BrandLogo'
 import JobFairPopup from '../components/JobFairPopup'
+import { getExamStage } from '../utils/examResults'
 import { SEO_FAQS } from '../utils/seo'
 
 const SORT_OPTIONS = [
@@ -92,9 +93,35 @@ export default function Home() {
     : todayTargetList.length
 
   const showClosedOrArchived = showClosed || includeArchived || Boolean(search.trim())
-  const baseFiltered = showClosedOrArchived
-    ? apiJobs
-    : apiJobs.filter((j) => getStatus(j.deadline) !== 'closed')
+
+  // Point #1: When an upstream source has NO active open recruitment, automatically show its official exam result / shortlist announcements in place of open recruitment (keeping menus separate!)
+  const sourcesWithOpenRecruitment = useMemo(() => {
+    const openSources = new Set()
+    for (const j of apiJobs) {
+      if (j.is_archived) continue
+      const stage = getExamStage(j)
+      if (getStatus(j.deadline) !== 'closed' && stage === 'open') {
+        openSources.add(String(j.source || j.department || ''))
+      }
+    }
+    return openSources
+  }, [apiJobs])
+
+  const baseFiltered = useMemo(() => {
+    if (showClosedOrArchived) return apiJobs
+    return apiJobs.filter((j) => {
+      if (j.is_archived) return false
+      const stage = getExamStage(j)
+      const isExamNotice = stage === 'result_announced' || stage === 'shortlist_announced'
+      if (getStatus(j.deadline) !== 'closed' && !isExamNotice) return true
+      // Fallback: if this source currently has no open recruitment, show its exam result / shortlist announcements instead
+      const sourceKey = String(j.source || j.department || '')
+      if (isExamNotice && !sourcesWithOpenRecruitment.has(sourceKey)) return true
+      return false
+    })
+  }, [apiJobs, showClosedOrArchived, sourcesWithOpenRecruitment])
+
+  const yearly2569Count = Number(stats.yearly2569Jobs || stats.totalJobs || 0)
 
   const filtered = useMemo(() => {
     if (!onlyToday) return baseFiltered
@@ -134,7 +161,7 @@ export default function Home() {
 
   return (
     <div className="max-w-6xl mx-auto px-3.5 sm:px-4 py-3.5 sm:py-6 page-in">
-      <SEOHead pathname="/" jobs={filtered.slice(0, 12)} />
+      <SEOHead pathname="/" jobs={filtered.slice(0, 12)} yearly2569Count={yearly2569Count} />
       <JobFairPopup />
 
       {/* Compact Mobile-Friendly Hero Banner */}
@@ -142,12 +169,19 @@ export default function Home() {
         <div className="absolute -top-6 -left-6 w-28 h-28 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute -bottom-8 -right-8 w-36 h-36 bg-[#f5a623]/20 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="flex items-center justify-center gap-2 relative z-10 mb-1">
+        <div className="flex items-center justify-center gap-2 relative z-10 mb-0.5">
           <BrandLogo className="w-6 h-6 sm:w-8 sm:h-8" />
           <h1 className="text-lg sm:text-3xl font-extrabold text-white tracking-tight">
             รวมงานราชการไทย
           </h1>
         </div>
+
+        {/* Google SERP Sub-Label Anchor (#4): xxx ตำแหน่งที่เปิดรับทั้งปี 2569 */}
+        {yearly2569Count > 0 && (
+          <h2 className="relative z-10 text-[11px] sm:text-xs font-bold text-amber-200 tracking-wide mb-1">
+            {yearly2569Count.toLocaleString()} ตำแหน่งที่เปิดรับทั้งปี 2569
+          </h2>
+        )}
 
         {/* Strictly Centered Subtitle (#2) */}
         <div className="w-full flex justify-center relative z-10">

@@ -151,6 +151,7 @@ function getMockStats() {
   return {
     totalJobs: JOBS.length,
     openJobs: JOBS.filter(job => getStatus(job.deadline) !== 'closed').length,
+    yearly2569Jobs: JOBS.length,
     addedToday,
     totalPositions: JOBS.reduce((sum, job) => sum + (Number(job.positions) || 0), 0),
     archivedJobs: 0,
@@ -175,9 +176,12 @@ function normalizeStats(stats = {}, sourceJobs = []) {
       addedToday = 0
     }
   }
+  const totalJobsNum = Number(stats.totalJobs ?? fallback.totalJobs)
+  const yearly2569Num = Number(stats.yearly2569Jobs) || totalJobsNum
   return {
-    totalJobs: Number(stats.totalJobs ?? fallback.totalJobs),
+    totalJobs: totalJobsNum,
     openJobs: Number(stats.openJobs ?? fallback.openJobs),
+    yearly2569Jobs: Math.max(yearly2569Num, Number(stats.openJobs ?? 0)),
     addedToday: Number(addedToday) || 0,
     totalPositions: Number(stats.totalPositions ?? fallback.totalPositions),
     archivedJobs: Number(stats.archivedJobs ?? 0),

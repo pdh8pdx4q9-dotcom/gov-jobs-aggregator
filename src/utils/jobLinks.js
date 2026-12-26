@@ -1,6 +1,7 @@
 const COMPETITOR_DOMAINS = [
   'ratchakarnjobs.com',
   'jobthai.com',
+  'jobthai108.com',
   'thaijobsgov.com',
   'job-108.com',
   'jobsruth.com',
@@ -15,11 +16,72 @@ const COMPETITOR_DOMAINS = [
   'xn--12cby2dg3bnec6ac1b0bb1fc7vmf.com',
 ]
 
-export function isCompetitorUrl(value) {
-  if (typeof value !== 'string' || !value.trim()) return false
+// Expired, parked, hijacked, ad-redirect, or non-recruitment domains that can redirect to gambling/spam sites
+export const BLOCKED_UNSAFE_DOMAINS = [
+  'policeadmission.org', // Expired & parked on AboveDomains (gambling redirect)
+  'bangkokexpressway.com',
+  'sscthailand.org',
+  'thailandpost.com',
+  'job.pea.co.th',
+  'nfe.go.th',
+  'abovedomains.com',
+  'sedoparking.com',
+  'bodis.com',
+  'parkingcrew.net',
+  'hugedomains.com',
+  'dan.com',
+  'afternic.com',
+  'youtu.be',
+  'youtube.com',
+  'bit.ly',
+  'tinyurl.com',
+  'cutt.ly',
+  'shorturl.at',
+  't.ly',
+]
+
+const GAMBLING_HOST_PATTERN =
+  /(?:^|[.-])(?:ufa|ufabet|pgslot|slotxo|slot|betflik|joker123|1xbet|sbobet|casino|baccarat|bakara|lotto|huay|poker|roulette|gclub|sagaming|sexybaccarat|777slot|888bet|168bet|789bet)[a-z0-9-]*(?:$|\.)/i
+
+function extractFirstUrlToken(value) {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  return trimmed.split(/[\s,;|]+/)[0].trim()
+}
+
+export function isUnsafeOrGamblingUrl(value) {
+  const firstToken = extractFirstUrlToken(value)
+  if (!firstToken) return false
 
   try {
-    const hostname = new URL(value.trim()).hostname.toLowerCase().replace(/^www\./, '')
+    const hostname = new URL(firstToken).hostname.toLowerCase().replace(/^www\./, '')
+    if (BLOCKED_UNSAFE_DOMAINS.some(domain => hostname === domain || hostname.endsWith(`.${domain}`))) {
+      return true
+    }
+    const isGovDomain =
+      hostname.endsWith('.go.th') ||
+      hostname.endsWith('.or.th') ||
+      hostname.endsWith('.mi.th') ||
+      hostname.endsWith('.ac.th')
+    if (!isGovDomain && GAMBLING_HOST_PATTERN.test(hostname)) {
+      return true
+    }
+    if (hostname === 'oard3.doa.go.th' || hostname === 'surin.dit.go.th') {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+export function isCompetitorUrl(value) {
+  const firstToken = extractFirstUrlToken(value)
+  if (!firstToken) return false
+
+  try {
+    const hostname = new URL(firstToken).hostname.toLowerCase().replace(/^www\./, '')
     if (hostname === 'jobthaigov.com') return true
     return COMPETITOR_DOMAINS.some(domain => hostname === domain || hostname.endsWith(`.${domain}`))
   } catch {
@@ -28,15 +90,14 @@ export function isCompetitorUrl(value) {
 }
 
 export function sanitizeExternalUrl(value) {
-  if (typeof value !== 'string') return ''
-
-  const trimmed = value.trim()
-  if (!trimmed) return ''
+  const firstToken = extractFirstUrlToken(value)
+  if (!firstToken) return ''
 
   try {
-    const parsed = new URL(trimmed)
+    const parsed = new URL(firstToken)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
     if (isCompetitorUrl(parsed.toString())) return ''
+    if (isUnsafeOrGamblingUrl(parsed.toString())) return ''
     return parsed.toString()
   } catch {
     return ''

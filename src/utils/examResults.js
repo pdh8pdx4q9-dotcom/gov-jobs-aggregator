@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
 import { SOURCES, getStatus } from '../data/jobs'
+import { sanitizeExternalUrl } from './jobLinks'
 
 const EXAM_WATCH_KEY = 'hgr_exam_watchlist_v1'
 
-const RESULT_KEYWORDS = /ประกาศผลสอบ|ผลสอบข้อเขียน|ผู้สอบแข่งขันได้|ขึ้นบัญชีผู้สอบ|ผลการคัดเลือก|ประกาศรายชื่อผู้ผ่านการเลือกสรร|เรียกบรรจุ/i
-const SHORTLIST_KEYWORDS = /รายชื่อผู้มีสิทธิ์สอบ|รายชื่อผู้มีสิทธิสอบ|ผู้มีสิทธิเข้ารับการประเมิน|กำหนดวัน\s*เวลา\s*สถานที่สอบ|ระเบียบเกี่ยวกับการสอบ/i
+const RESULT_KEYWORDS = /ประกาศผลสอบ|ผลสอบข้อเขียน|ผลสอบสัมภาษณ์|ผู้สอบแข่งขันได้|ขึ้นบัญชีผู้สอบ|ขึ้นบัญชีรายชื่อ|ผลการคัดเลือก|ผู้ผ่านการสอบคัดเลือก|ผู้ผ่านการประเมิน|ประกาศรายชื่อผู้ผ่านการเลือกสรร|เรียกบรรจุ/i
+const SHORTLIST_KEYWORDS = /รายชื่อผู้มีสิทธิ์สอบ|รายชื่อผู้มีสิทธิสอบ|ผู้มีสิทธิเข้ารับการประเมิน|ผู้ผ่านการสอบสัมภาษณ์|กำหนดวัน\s*เวลา\s*สถานที่สอบ|ระเบียบเกี่ยวกับการสอบ/i
 
 export function getExamStage(job) {
   if (!job) return 'open'
@@ -51,29 +52,39 @@ export function getExamStageMeta(stage) {
 
 export function getOfficialExamResultUrl(job, sources = SOURCES) {
   if (!job) return 'https://job.ocsc.go.th/'
-  if (job.exam_result_url && /^https?:\/\//i.test(job.exam_result_url)) {
-    return job.exam_result_url
+  const safeDirectResult = sanitizeExternalUrl(job.exam_result_url)
+  if (safeDirectResult) {
+    return safeDirectResult
   }
 
   const hay = `${job.department || ''} ${job.ministry || ''} ${job.source || ''} ${job.url || ''} ${job.apply_url || ''}`.toLowerCase()
 
-  if (/ตำรวจ|edupol|police/.test(hay)) return 'https://policeadmission.org/'
-  if (/ท้องถิ่น|สถ\.|dla/.test(hay)) return 'https://www.dla.go.th/'
+  // IMPORTANT: Never use expired policeadmission.org (hijacked parked domain); use official policeadmission.thaijobjob.com & admission.edupol.org
+  if (/ตำรวจ|edupol|police/.test(hay)) return 'https://policeadmission.thaijobjob.com/'
+  if (/ท้องถิ่น|สถ\.|dla/.test(hay)) return 'https://dla.thaijobjob.com/'
   if (/ศาลยุติธรรม|coj/.test(hay)) return 'https://op.coj.go.th/'
-  if (/การไฟฟ้าส่วนภูมิภาค|pea/.test(hay)) return 'https://job.pea.co.th/'
-  if (/การไฟฟ้านครหลวง|mea/.test(hay)) return 'https://www.mea.or.th/career'
-  if (/กองทัพบก|rta\.mi\.th/.test(hay)) return 'https://recruitment.rta.mi.th/'
+  if (/การไฟฟ้าส่วนภูมิภาค|กฟภ\.|pea/.test(hay)) return 'https://pea.thaijobjob.com/'
+  if (/การไฟฟ้านครหลวง|กฟน\.|mea/.test(hay)) return 'https://mea.thaijobjob.com/'
+  if (/การไฟฟ้าฝ่ายผลิต|กฟผ\.|egat/.test(hay)) return 'https://www.egat.co.th/home/recruitment/'
+  if (/การประปานครหลวง|กปน\.|mwa/.test(hay)) return 'https://mwa.thaijobjob.com/'
+  if (/ธ\.ก\.ส\.|baac|เกษตรและสหกรณ์การเกษตร/.test(hay)) return 'https://baac.thaijobjob.com/'
+  if (/วิทยุการบิน|aerothai/.test(hay)) return 'https://recruitment.aerothai.co.th/web/announcement/job'
+  if (/thaipbs|thai pbs|กระจายเสียงและแพร่ภาพสาธารณะ/.test(hay)) return 'https://www.thaipbs.or.th/org/careers/result/'
+  if (/กองทัพบก|rta\.mi\.th/.test(hay)) return 'https://www.rta.mi.th/'
   if (/รถไฟ|railway/.test(hay)) return 'https://www.railway.co.th/'
   if (/ออมสิน|gsb/.test(hay)) return 'https://www.gsb.or.th/'
   if (/ท่าอากาศยาน|airportthai/.test(hay)) return 'https://corporate.airportthai.co.th/'
   if (/กรมการจัดหางาน|doe\.go\.th/.test(hay)) return 'https://www.doe.go.th/prd/main'
   if (/กรมการปกครอง|dopa\.go\.th/.test(hay)) return 'https://www.dopa.go.th/'
+  if (/สาธารณสุข|moph\.go\.th/.test(hay)) return 'https://hr.moph.go.th/'
 
-  if (job.apply_url && /^https?:\/\//i.test(job.apply_url)) return job.apply_url
-  if (job.url && /^https?:\/\//i.test(job.url)) return job.url
+  const safeApply = sanitizeExternalUrl(job.apply_url)
+  if (safeApply) return safeApply
+  const safeUrl = sanitizeExternalUrl(job.url)
+  if (safeUrl) return safeUrl
 
   const matchedSource = sources.find(s => s.category === job.category)
-  return matchedSource?.resultUrl || matchedSource?.url || 'https://job.ocsc.go.th/'
+  return sanitizeExternalUrl(matchedSource?.resultUrl) || sanitizeExternalUrl(matchedSource?.url) || 'https://job.ocsc.go.th/'
 }
 
 export function loadExamWatchlist() {

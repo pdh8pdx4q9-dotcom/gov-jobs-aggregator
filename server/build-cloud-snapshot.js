@@ -1,6 +1,6 @@
 const fs = require('fs/promises')
 const path = require('path')
-const { isCompetitorUrl, withCanonicalApplyUrl } = require('./jobLinks')
+const { isCompetitorUrl, isUnsafeOrGamblingUrl, withCanonicalApplyUrl } = require('./jobLinks')
 const { resolveAndDownloadAgencyLogo, resolveCuratedAgencyLogo } = require('./agencyLogos')
 const { getSourceParser, discoverSource } = require('./govJobIntelligence')
 const { loadMasterCsvRecords } = require('./masterSources')
@@ -45,6 +45,50 @@ function isExpiredOverFiveYears(deadlineStr, now = new Date()) {
   return deadline < cutoff
 }
 
+function compactRawPayload(rawPayload) {
+  if (!rawPayload || typeof rawPayload !== 'object') return undefined
+  const keys = [
+    'position',
+    'provinceIds',
+    'educationLevelIds',
+    'educationLevelOther',
+    'jobCategoryId',
+    'jobTypeId',
+    'jobLevelId',
+    'jobSelectionId',
+    'applicationStart',
+    'applicationEnd',
+    'applicationStartPrint',
+    'applicationEndPrint',
+    'civilJobEducation',
+    'civilJobKnowledge',
+    'civilJobSkill',
+    'civilJobDescription',
+    'employeeJobSpecification',
+    'employeeJobKnowledge1',
+    'employeeJobKnowledge2',
+    'employeeJobSkill1',
+    'employeeJobSkill2',
+    'employeeJobCompetency2',
+    'employeeJobDescription',
+    'fileName',
+  ]
+  const out = {}
+  for (const k of keys) {
+    if (rawPayload[k] !== undefined && rawPayload[k] !== null && rawPayload[k] !== '') {
+      out[k] = rawPayload[k]
+    }
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+function isYear2569Job(job) {
+  const candidates = [job.posted, job.deadline, job.apply_start_date, String(job.created_at || '').slice(0, 10)]
+  if (candidates.some((d) => String(d || '').startsWith('2026'))) return true
+  if (/2569/.test(String(job.title || ''))) return true
+  return false
+}
+
 function isOpenJob(deadlineStr, now = new Date()) {
   if (!deadlineStr) return true
   const deadline = new Date(deadlineStr)
@@ -75,7 +119,14 @@ async function fetchSourceJobs(source, logoCache) {
 
     for (const row of rows) {
       const job = parser.mapRow(row, source)
-      if (isCompetitorUrl(job.url) || isCompetitorUrl(job.applyUrl)) continue
+      if (
+        isCompetitorUrl(job.url) ||
+        isCompetitorUrl(job.applyUrl) ||
+        isUnsafeOrGamblingUrl(job.url) ||
+        isUnsafeOrGamblingUrl(job.applyUrl)
+      ) {
+        continue
+      }
       const logoUrl = await resolveAndDownloadAgencyLogo(job, source, {
         downloadLogos: true,
         cache: logoCache,
@@ -179,8 +230,10 @@ async function buildCloudSnapshots() {
       salary: cleanText(raw.salary),
       positions: Number(raw.positions) || 1,
       deadline: raw.deadline || null,
+      apply_start_date: raw.applyStartDate || raw.rawPayload?.applicationStart || null,
       posted: raw.posted || now.toISOString().slice(0, 10),
       requirements: cleanText(raw.requirements),
+      qualification: cleanText(raw.qualification),
       education: cleanText(raw.education),
       type: cleanText(raw.type || raw.employmentType),
       source: cleanText(raw.source),
@@ -191,6 +244,7 @@ async function buildCloudSnapshots() {
       tags: Array.isArray(raw.tags) ? raw.tags.map(cleanText).filter(Boolean) : [],
       hot: Boolean(raw.hot),
       is_archived: archived,
+      raw_payload: compactRawPayload(raw.rawPayload),
       created_at: now.toISOString(),
     }
 
@@ -238,6 +292,8 @@ async function buildCloudSnapshots() {
   archivedJobs.push(...purgedFilteredArchive)
 
   const openJobsCount = activeJobs.filter((j) => isOpenJob(j.deadline, now)).length
+  const yearly2569Count =
+    [...activeJobs, ...archivedJobs].filter(isYear2569Job).length || activeJobs.length
   const totalPositionsCount = activeJobs.reduce((sum, j) => sum + (Number(j.positions) || 0), 0)
   const todayStr = now.toISOString().slice(0, 10)
 
@@ -266,6 +322,7 @@ async function buildCloudSnapshots() {
     stats: {
       totalJobs: activeJobs.length,
       openJobs: openJobsCount,
+      yearly2569Jobs: Math.max(yearly2569Count, activeJobs.length),
       addedToday: addedTodayCount,
       totalPositions: totalPositionsCount,
       archivedJobs: archivedJobs.length,

@@ -1,7 +1,7 @@
 const crypto = require('crypto')
 const fs = require('fs/promises')
 const path = require('path')
-const { isCompetitorUrl } = require('./jobLinks')
+const { isCompetitorUrl, isUnsafeOrGamblingUrl } = require('./jobLinks')
 const {
   inferJobCategory,
   resolveAndDownloadAgencyLogo,
@@ -10,15 +10,46 @@ const {
 
 const ALLOWLISTED_OFFICIAL_GOV_HOSTS = new Set([
   'edupol.org',
+  'www.edupol.org',
   'admission.edupol.org',
-  'policeadmission.org',
-  'www.policeadmission.org',
+  'policehospital.org',
+  'www.policehospital.org',
+  'policeadmission.thaijobjob.com',
+  'dla.thaijobjob.com',
+  'pea.thaijobjob.com',
+  'mea.thaijobjob.com',
+  'mwa.thaijobjob.com',
+  'baac.thaijobjob.com',
   'pea.co.th',
   'www.pea.co.th',
+  'egat.co.th',
+  'www.egat.co.th',
+  'exat.co.th',
+  'www.exat.co.th',
+  'e-services.exat.co.th',
+  'mwa.co.th',
+  'www.mwa.co.th',
+  'pwa.co.th',
+  'www.pwa.co.th',
+  'aerothai.co.th',
+  'www.aerothai.co.th',
+  'recruitment.aerothai.co.th',
+  'airportthai.co.th',
+  'www.airportthai.co.th',
+  'corporate.airportthai.co.th',
+  'thailandpost.co.th',
+  'www.thailandpost.co.th',
   'thaipost.co.th',
   'www.thaipost.co.th',
+  'ntplc.co.th',
+  'www.ntplc.co.th',
+  'mrta.co.th',
+  'www.mrta.co.th',
+  'bmta.co.th',
+  'www.bmta.co.th',
   'railway.co.th',
   'www.railway.co.th',
+  'drive.google.com',
 ])
 
 const SOURCE_PRIORITY = {
@@ -228,12 +259,13 @@ function isPlaceholderUrl(value = '') {
 
 function isOfficialThaiSourceUrl(value = '') {
   try {
-    if (isCompetitorUrl(value)) return false
+    if (isCompetitorUrl(value) || isUnsafeOrGamblingUrl(value)) return false
     const hostname = new URL(normalizeWhitespace(value)).hostname.toLowerCase()
     return hostname.endsWith('.go.th')
       || hostname.endsWith('.or.th')
       || hostname.endsWith('.mi.th')
       || hostname.endsWith('.ac.th')
+      || hostname.endsWith('.thaijobjob.com')
       || ALLOWLISTED_OFFICIAL_GOV_HOSTS.has(hostname)
   } catch {
     return false
@@ -366,7 +398,11 @@ function normalizeUrl(value) {
     if (!candidate) continue
     try {
       const parsed = new URL(candidate)
-      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !isCompetitorUrl(parsed.toString())) {
+      if (
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        !isCompetitorUrl(parsed.toString()) &&
+        !isUnsafeOrGamblingUrl(parsed.toString())
+      ) {
         candidates.push(parsed.toString().replace(/\/$/, candidate.endsWith('/') ? '/' : ''))
       }
     } catch {
@@ -396,9 +432,151 @@ function compactText(parts) {
   return parts.map(normalizeWhitespace).filter(Boolean).join('\n\n')
 }
 
+const OCSC_PROVINCE_MAP = {
+  1: 'กระบี่', 2: 'กรุงเทพมหานคร', 3: 'กาญจนบุรี', 4: 'กาฬสินธุ์', 5: 'กำแพงเพชร',
+  6: 'ขอนแก่น', 7: 'จันทบุรี', 8: 'ฉะเชิงเทรา', 9: 'ชลบุรี', 10: 'ชัยนาท',
+  11: 'ชัยภูมิ', 12: 'ชุมพร', 13: 'เชียงราย', 14: 'เชียงใหม่', 15: 'ตรัง',
+  16: 'ตราด', 17: 'ตาก', 18: 'นครนายก', 19: 'นครปฐม', 20: 'นครพนม',
+  21: 'นครราชสีมา', 22: 'นครศรีธรรมราช', 23: 'นครสวรรค์', 24: 'นนทบุรี', 25: 'นราธิวาส',
+  26: 'น่าน', 27: 'บึงกาฬ', 28: 'บุรีรัมย์', 29: 'ปทุมธานี', 30: 'ประจวบคีรีขันธ์',
+  31: 'ปราจีนบุรี', 32: 'ปัตตานี', 33: 'พระนครศรีอยุธยา', 34: 'พะเยา', 35: 'พังงา',
+  36: 'พัทลุง', 37: 'พิจิตร', 38: 'พิษณุโลก', 39: 'เพชรบุรี', 40: 'เพชรบูรณ์',
+  41: 'แพร่', 42: 'ภูเก็ต', 43: 'มหาสารคาม', 44: 'มุกดาหาร', 45: 'แม่ฮ่องสอน',
+  46: 'ยโสธร', 47: 'ยะลา', 48: 'ร้อยเอ็ด', 49: 'ระนอง', 50: 'ระยอง',
+  51: 'ราชบุรี', 52: 'ลพบุรี', 53: 'ลำปาง', 54: 'ลำพูน', 55: 'เลย',
+  56: 'ศรีสะเกษ', 57: 'สกลนคร', 58: 'สงขลา', 59: 'สตูล', 60: 'สมุทรปราการ',
+  61: 'สมุทรสงคราม', 62: 'สมุทรสาคร', 63: 'สระแก้ว', 64: 'สระบุรี', 65: 'สิงห์บุรี',
+  66: 'สุโขทัย', 67: 'สุพรรณบุรี', 68: 'สุราษฎร์ธานี', 69: 'สุรินทร์', 70: 'หนองคาย',
+  71: 'หนองบัวลำภู', 72: 'อ่างทอง', 73: 'อำนาจเจริญ', 74: 'อุดรธานี', 75: 'อุตรดิตถ์',
+  76: 'อุทัยธานี', 77: 'อุบลราชธานี',
+}
+
+const OCSC_EDUCATION_MAP = {
+  1: 'ปวช.',
+  2: 'ปวท.',
+  3: 'ปวส.',
+  4: 'ประกาศนียบัตร',
+  5: 'ประกาศนียบัตรบัณฑิต',
+  6: 'ประกาศนียบัตรบัณฑิตชั้นสูง',
+  7: 'อนุปริญญา',
+  8: 'ปริญญาตรี',
+  9: 'ปริญญาโท',
+  10: 'ปริญญาเอก',
+  11: 'วุฒิบัตร / หนังสือรับรอง',
+}
+
+const OCSC_CATEGORY_MAP = {
+  1: 'ข้าราชการพลเรือนสามัญ',
+  2: 'พนักงานราชการ',
+  99: 'บุคลากรภาครัฐ',
+}
+
+const OCSC_TYPE_MAP = {
+  1: 'ประเภททั่วไป',
+  2: 'ประเภทวิชาการ',
+  3: 'ประเภทอำนวยการ',
+  4: 'ประเภทบริหาร',
+  5: 'กลุ่มงานบริการ',
+  6: 'กลุ่มงานเทคนิค',
+  7: 'กลุ่มงานบริหารทั่วไป',
+  8: 'กลุ่มงานวิชาชีพเฉพาะ',
+  9: 'กลุ่มงานเชี่ยวชาญเฉพาะ',
+  10: 'กลุ่มงานเชี่ยวชาญพิเศษ',
+}
+
+const OCSC_LEVEL_MAP = {
+  1: 'ปฏิบัติงาน',
+  2: 'ชำนาญงาน',
+  3: 'อาวุโส',
+  4: 'ทักษะพิเศษ',
+  5: 'ปฏิบัติการ',
+  6: 'ชำนาญการ',
+  7: 'ชำนาญการพิเศษ',
+  8: 'เชี่ยวชาญ',
+  9: 'ทรงคุณวุฒิ',
+  10: 'ระดับต้น',
+  11: 'ระดับสูง',
+}
+
+function decodeOcscProvinces(row = {}) {
+  const ids = Array.isArray(row.provinceIds) ? row.provinceIds : []
+  const names = ids.map((id) => OCSC_PROVINCE_MAP[Number(id)]).filter(Boolean)
+  if (names.length === 1) {
+    return { province: names[0], location: names[0], region: inferRegion(names[0]) }
+  }
+  if (names.length > 1 && names.length <= 3) {
+    return {
+      province: names[0],
+      location: names.join(', '),
+      region: names.length > 1 ? 'national' : inferRegion(names[0]),
+    }
+  }
+  if (names.length > 3) {
+    return {
+      province: names.includes('กรุงเทพมหานคร') ? 'กรุงเทพมหานคร' : names[0],
+      location: `${names.slice(0, 3).join(', ')} และอีก ${names.length - 3} จังหวัด`,
+      region: 'national',
+    }
+  }
+  const fromAddress = inferProvince(row.address)
+  if (fromAddress && fromAddress !== 'ไม่ระบุ') {
+    return { province: fromAddress, location: fromAddress, region: inferRegion(fromAddress) }
+  }
+  const fallbackAddr = normalizeWhitespace(row.address)
+  return {
+    province: 'ไม่ระบุ',
+    location: fallbackAddr || 'ตามประกาศหน่วยงาน',
+    region: 'national',
+  }
+}
+
+function decodeOcscEducation(row = {}) {
+  const ids = Array.isArray(row.educationLevelIds) ? row.educationLevelIds : []
+  const mapped = ids.map((id) => OCSC_EDUCATION_MAP[Number(id)]).filter(Boolean)
+  const other = normalizeWhitespace(row.educationLevelOther || '')
+  if (mapped.length) return mapped.join(' / ')
+  if (other && other !== '-' && other.toLowerCase() !== 'null') return other
+  const eduText = `${row.civilJobEducation || ''} ${row.employeeJobSpecification || ''}`
+  const found = []
+  if (/ปวช\.|ประกาศนียบัตรวิชาชีพ\s*\(ปวช/i.test(eduText)) found.push('ปวช.')
+  if (/ปวท\.|วิชาชีพเทคนิค/i.test(eduText)) found.push('ปวท.')
+  if (/ปวส\.|วิชาชีพชั้นสูง/i.test(eduText)) found.push('ปวส.')
+  if (/อนุปริญญา/i.test(eduText)) found.push('อนุปริญญา')
+  if (/ปริญญาตรี/i.test(eduText)) found.push('ปริญญาตรี')
+  if (/ปริญญาโท/i.test(eduText)) found.push('ปริญญาโท')
+  if (/ปริญญาเอก/i.test(eduText)) found.push('ปริญญาเอก')
+  if (/มัธยมศึกษา|ม\.3|ม\.6/i.test(eduText)) found.push('มัธยมศึกษา')
+  return found.length ? found.join(' / ') : null
+}
+
+function decodeOcscEmploymentType(row = {}) {
+  const cat = OCSC_CATEGORY_MAP[Number(row.jobCategoryId)] || normalizeWhitespace(row.jobCategoryOther || '')
+  const jType = OCSC_TYPE_MAP[Number(row.jobTypeId)] || normalizeWhitespace(row.jobTypeOther || '')
+  const level = OCSC_LEVEL_MAP[Number(row.jobLevelId)] || normalizeWhitespace(row.jobLevelOther || '')
+  const cleanPart = (v) => (v && v !== '-' && v.toLowerCase() !== 'null' && v !== 'ไม่มีข้อมูล' ? v : '')
+  const c = cleanPart(cat)
+  const t = cleanPart(jType)
+  const l = cleanPart(level)
+  if (c && (t || l)) {
+    return `${c} (${[t, l].filter(Boolean).join(' · ')})`
+  }
+  if (c) return c
+  if (t) return t
+  return row.jobTypeId ? 'ข้าราชการ/พนักงานราชการ' : 'ไม่ระบุ'
+}
+
+function isPdfLikeDocumentUrl(url = '') {
+  if (!url) return false
+  return /\.pdf($|\?)/i.test(url)
+    || /drive\.google\.com\/file\/d\/[a-zA-Z0-9_-]+/i.test(url)
+    || /\/prd\/download\/download_by_pool_file\/\d+/i.test(url)
+}
+
 function mapOcscJob(row, source) {
-  const province = inferProvince(row.address)
-  const employmentType = row.jobTypeOther || row.jobCategoryOther || (row.jobTypeId ? 'ข้าราชการ/พนักงานราชการ' : 'ไม่ระบุ')
+  const decodedLoc = decodeOcscProvinces(row)
+  const province = decodedLoc.province
+  const employmentType = decodeOcscEmploymentType(row)
+  const decodedEdu = decodeOcscEducation(row)
   const title = `${row.department} รับสมัคร${row.position || 'งานราชการ'}`
   const officialUrl = normalizeUrl(row.url) || source.baseUrl
   const reliability = getReliability(source.officialApi || source.baseUrl)
@@ -410,35 +588,42 @@ function mapOcscJob(row, source) {
     { title, department: row.department, ministry: row.ministry, officialUrl, rawPayload: row },
     source,
   )
+  const cleanBlock = (val) => {
+    const s = normalizeWhitespace(val || '')
+    return s && s !== '-' && s.toLowerCase() !== 'null' ? s : ''
+  }
   const job = {
     title,
     organization: row.department,
     department: row.department,
     ministry: row.ministry || row.department,
     category,
-    region: inferRegion(province),
-    location: province === 'ไม่ระบุ' ? normalizeWhitespace(row.address) || 'ไม่ระบุ' : province,
+    region: decodedLoc.region,
+    location: decodedLoc.location,
     province,
     salary: buildSalary(row),
     positions: Number(row.positionAmount) || 1,
     deadline: row.applicationEnd || null,
+    applyStartDate: row.applicationStart || null,
     publishDate: row.createDate ? row.createDate.slice(0, 10) : null,
     posted: row.createDate ? row.createDate.slice(0, 10) : null,
     qualification: compactText([
-      row.civilJobEducation,
-      row.employeeJobSpecification,
-      row.educationLevelOther,
+      cleanBlock(row.civilJobEducation),
+      cleanBlock(row.employeeJobSpecification),
+      cleanBlock(row.educationLevelOther),
     ]),
     requirements: compactText([
-      row.civilJobEducation,
-      row.employeeJobSpecification,
-      row.civilJobSkill,
-      row.employeeJobSkill1,
-      row.employeeJobSkill2,
-      row.employeeJobCriteria,
+      cleanBlock(row.civilJobEducation),
+      cleanBlock(row.employeeJobSpecification),
+      cleanBlock(row.civilJobKnowledge),
+      cleanBlock(row.employeeJobKnowledge1),
+      cleanBlock(row.civilJobSkill),
+      cleanBlock(row.employeeJobSkill1),
+      cleanBlock(row.employeeJobSkill2),
+      cleanBlock(row.employeeJobCriteria),
     ]),
     contactInformation: normalizeWhitespace(row.address),
-    education: row.educationLevelOther || null,
+    education: decodedEdu,
     type: employmentType,
     employmentType,
     source: source.name,
@@ -453,7 +638,7 @@ function mapOcscJob(row, source) {
     sourceEndpoint: source.officialApi,
     sourceRecordId: String(row.id),
     rawPayload: row,
-    tags: ['JOB OCSC', row.department, row.ministry, employmentType].filter(Boolean),
+    tags: ['JOB OCSC', row.department, row.ministry, employmentType, decodedEdu].filter(Boolean),
     hot: Number(row.positionAmount) >= 20,
   }
   job.contentHash = generateJobHash(job)
@@ -544,14 +729,115 @@ function parseHtmlAnchor(match) {
   }
 }
 
+const THAI_MONTH_MAP = {
+  'มกราคม': '01', 'ม.ค.': '01',
+  'กุมภาพันธ์': '02', 'ก.พ.': '02',
+  'มีนาคม': '03', 'มี.ค.': '03',
+  'เมษายน': '04', 'เม.ย.': '04',
+  'พฤษภาคม': '05', 'พ.ค.': '05',
+  'มิถุนายน': '06', 'มิ.ย.': '06',
+  'กรกฎาคม': '07', 'ก.ค.': '07',
+  'สิงหาคม': '08', 'ส.ค.': '08',
+  'กันยายน': '09', 'ก.ย.': '09',
+  'ตุลาคม': '10', 'ต.ค.': '10',
+  'พฤศจิกายน': '11', 'พ.ย.': '11',
+  'ธันวาคม': '12', 'ธ.ค.': '12',
+}
+
+function extractThaiDatesFromText(rawText = '') {
+  const normalized = normalizeWhitespace(String(rawText))
+    .replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)))
+  const monthAlternation = Object.keys(THAI_MONTH_MAP)
+    .sort((a, b) => b.length - a.length)
+    .map((m) => m.replace(/\./g, '\\.'))
+    .join('|')
+  const re = new RegExp(`(\\d{1,2})\\s*(${monthAlternation})\\s*(?:พ\\.ศ\\.\\s*)?(\\d{2,4})`, 'g')
+  const dates = []
+  let m
+  while ((m = re.exec(normalized)) !== null) {
+    const day = m[1].padStart(2, '0')
+    const month = THAI_MONTH_MAP[m[2]]
+    let yearNum = Number(m[3])
+    if (m[3].length === 2) {
+      yearNum = yearNum >= 40 ? 2500 + yearNum : 2000 + yearNum
+    }
+    if (yearNum > 2400) yearNum -= 543
+    if (month && yearNum >= 2018 && yearNum <= 2035) {
+      dates.push(`${yearNum}-${month}-${day}`)
+    }
+  }
+  return dates
+}
+
+const EXCLUDED_NON_JOB_PATTERNS = [
+  'จัดซื้อจัดจ้าง',
+  'ประกาศจัดซื้อ',
+  'ประกาศจัดจ้าง',
+  'ผู้ชนะการเสนอราคา',
+  'ประกวดราคา',
+  'สอบราคา',
+  'ราคากลาง',
+  'e-bidding',
+  'ร่างขอบเขต',
+  'แผนการจัดซื้อ',
+  'ขายทอดตลาด',
+  'แบบประเมินและวิเคราะห์ความเครียด',
+  'การเสวนาวิชาการ',
+  'no gift policy',
+  'thaipbs verify',
+  'ประกาศนโยบาย',
+  'ขั้นตอนการรับสมัครพนักงาน',
+  'ตรวจสอบสถานะการรับสมัคร',
+  'สำหรับพนักงาน',
+  'สมัครสมาชิก (พนักงาน)',
+  'สมัครสมาชิก (ลูกจ้าง)',
+  'ขึ้นทะเบียนผู้ผลิต',
+  'youtu.be',
+  'youtube.com',
+]
+
+function isExcludedNonJobAnnouncement({ title = '', href = '' } = {}) {
+  const text = normalizeWhitespace(`${title} ${href}`).toLowerCase()
+  if (!text) return true
+  if (EXCLUDED_NON_JOB_PATTERNS.some((kw) => text.includes(kw))) return true
+  const cleanTitle = normalizeWhitespace(title)
+  if (!cleanTitle || cleanTitle.length < 8 || /^https?:\/\//i.test(cleanTitle)) {
+    return true
+  }
+  // Skip pure navigation hub links that have no specific announcement
+  if (
+    /^(สมัครงาน\/ฝึกงาน|ร่วมงานกับเรา|ตำแหน่งงานที่เปิดรับ|ตำแหน่งที่เปิดรับสมัคร|ประกาศรับสมัครงาน\s*\/\s*ฝึกงาน(?:\s*กฟผ\.)?|ประกาศการสมัครงาน\/ผลการสมัคร|ข้อมูล\s*\/\s*ประกาศ|ยกเลิกประกาศ|ประกาศอื่น\s*ๆ|ผู้มีสิทธิ์สอบข้อเขียน|ผู้มีสิทธิ์สอบสัมภาษณ์|ประกาศผลการคัดเลือก)$/i.test(cleanTitle)
+  ) {
+    return true
+  }
+  return false
+}
+
 function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
   const text = normalizeWhitespace(`${title} ${href}`).toLowerCase()
   if (!text) return false
+  if (isExcludedNonJobAnnouncement({ title, href })) return false
   return [
     'รับสมัคร',
     'สมัครงาน',
+    'การสรรหา',
+    'คัดเลือกบุคคล',
+    'สอบแข่งขัน',
+    'สอบคัดเลือก',
     'งานราชการ',
     'ประกาศรับ',
+    'ประกาศผลสอบ',
+    'ผลสอบข้อเขียน',
+    'ผลสอบสัมภาษณ์',
+    'ผลการคัดเลือก',
+    'รายชื่อผู้มีสิทธิ',
+    'รายชื่อผู้มีสิทธิ์',
+    'ผู้ผ่านการประเมิน',
+    'ผู้ผ่านการคัดเลือก',
+    'ผู้ผ่านการสอบ',
+    'ผู้สอบแข่งขันได้',
+    'ขึ้นบัญชี',
+    'เรียกบรรจุ',
     'recruit',
     'job',
     'career',
@@ -562,7 +848,7 @@ function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
 function parseHtmlJobItems(html = '') {
   const text = String(html)
 
-  // 1. Edupol (กองการสอบ สำนักงานตำรวจแห่งชาติ) news-table announcements
+  // 1. Edupol (กองการสอบ สำนักงานตำรวจแห่งชาติ) news-table announcements (recruitment + exam results)
   const newsTableMatch = text.match(/<tbody\b[^>]*id=["']newsTableBody["'][^>]*>([\s\S]*?)<\/tbody>/i)
     || text.match(/<table\b[^>]*class=["'][^"']*\bnews-table\b[^"']*["'][^>]*>[\s\S]*?<tbody[^>]*>([\s\S]*?)<\/tbody>/i)
   if (newsTableMatch) {
@@ -579,6 +865,7 @@ function parseHtmlJobItems(html = '') {
       const href = anchorMatch ? getHtmlAttributeValue(anchorMatch[1], 'href') : ''
       const key = `${titleText}|${href}`
       if (!titleText || !href || seenTable.has(key)) continue
+      if (isExcludedNonJobAnnouncement({ title: titleText, href })) continue
       seenTable.add(key)
       parsedRows.push({
         title: titleText,
@@ -591,7 +878,33 @@ function parseHtmlJobItems(html = '') {
     if (parsedRows.length) return parsedRows
   }
 
-  // 2. DOE-style .rst-newsandhot-post cards
+  // 2. PEA landingPea .card-background blocks (heading inside card + "ดูเพิ่มเติม" link)
+  const peaCards = [...text.matchAll(/<div\b[^>]*class=["'][^"']*\bcard-background\b[^"']*["'][^>]*>([\s\S]*?)(?=<div\b[^>]*class=["'][^"']*\bcard-background\b|<\/section>|$)/gi)]
+  if (peaCards.length) {
+    const peaItems = []
+    const seenPea = new Set()
+    for (const card of peaCards) {
+      const block = card[1]
+      const headingMatch = block.match(/<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/i)
+      const anchorMatch = block.match(/<a\b([^>]*href=["'][^"']+["'][^>]*)>/i)
+      const titleText = headingMatch ? stripHtml(headingMatch[1]) : ''
+      const href = anchorMatch ? getHtmlAttributeValue(anchorMatch[1], 'href') : ''
+      if (!titleText || !href || seenPea.has(href)) continue
+      seenPea.add(href)
+      const dates = extractThaiDatesFromText(block)
+      peaItems.push({
+        title: titleText,
+        link: href,
+        description: stripHtml(block).slice(0, 600),
+        publishedAt: dates[0] || '',
+        deadline: dates.length > 1 ? dates[dates.length - 1] : '',
+        category: 'soe',
+      })
+    }
+    if (peaItems.length) return peaItems
+  }
+
+  // 3. DOE-style .rst-newsandhot-post cards
   const postBlocks = [...text.matchAll(/<div\b[^>]*class=["'][^"']*\brst-newsandhot-post\b[^"']*["'][^>]*>([\s\S]*?)(?=<div\b[^>]*class=["'][^"']*\brst-newsandhot-post\b|<div\b[^>]*class=["'][^"']*\bdoe-pagination\b|<\/div>\s*<\/div>\s*<\/div>\s*<!--|$)/gi)]
     .map((match) => match[1])
   const scopedHtml = postBlocks.length ? postBlocks.join('\n') : text
@@ -602,6 +915,7 @@ function parseHtmlJobItems(html = '') {
   return links.map(parseHtmlAnchor).filter((item) => {
     const key = `${item.title}|${item.link}`
     if (!item.link || seen.has(key)) return false
+    if (isExcludedNonJobAnnouncement({ title: item.title, href: item.link })) return false
     if (!trustScopedList && !isLikelyJobAnnouncement({ title: item.title, href: item.link })) return false
     seen.add(key)
     return true
@@ -611,26 +925,28 @@ function parseHtmlJobItems(html = '') {
 function parseRssItems(xml = '') {
   const text = String(xml)
   const rssItems = [...text.matchAll(/<item\b[\s\S]*?<\/item>/gi)].map((match) => match[0])
-  if (rssItems.length) return rssItems.map((item) => ({
-    title: getXmlTagValue(item, 'title'),
-    link: getXmlTagValue(item, 'link'),
-    guid: getXmlTagValue(item, 'guid'),
-    description: getXmlTagValue(item, 'description'),
-    publishedAt: getXmlTagValue(item, 'pubDate'),
-    category: getXmlTagValue(item, 'category'),
-  }))
+  const items = rssItems.length
+    ? rssItems.map((item) => ({
+        title: getXmlTagValue(item, 'title'),
+        link: getXmlTagValue(item, 'link'),
+        guid: getXmlTagValue(item, 'guid'),
+        description: getXmlTagValue(item, 'description'),
+        publishedAt: getXmlTagValue(item, 'pubDate'),
+        category: getXmlTagValue(item, 'category'),
+      }))
+    : [...text.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)].map((match) => {
+        const entry = match[0]
+        return {
+          title: getXmlTagValue(entry, 'title'),
+          link: getXmlAttributeValue(entry, 'link', 'href') || getXmlTagValue(entry, 'link'),
+          guid: getXmlTagValue(entry, 'id'),
+          description: getXmlTagValue(entry, 'summary') || getXmlTagValue(entry, 'content'),
+          publishedAt: getXmlTagValue(entry, 'updated') || getXmlTagValue(entry, 'published'),
+          category: getXmlAttributeValue(entry, 'category', 'term') || getXmlTagValue(entry, 'category'),
+        }
+      })
 
-  return [...text.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)].map((match) => {
-    const entry = match[0]
-    return {
-      title: getXmlTagValue(entry, 'title'),
-      link: getXmlAttributeValue(entry, 'link', 'href') || getXmlTagValue(entry, 'link'),
-      guid: getXmlTagValue(entry, 'id'),
-      description: getXmlTagValue(entry, 'summary') || getXmlTagValue(entry, 'content'),
-      publishedAt: getXmlTagValue(entry, 'updated') || getXmlTagValue(entry, 'published'),
-      category: getXmlAttributeValue(entry, 'category', 'term') || getXmlTagValue(entry, 'category'),
-    }
-  })
+  return items.filter((it) => !isExcludedNonJobAnnouncement({ title: `${it.title} ${it.category || ''}`, href: it.link }))
 }
 
 function mapRssJob(row, source) {
@@ -673,7 +989,7 @@ function mapRssJob(row, source) {
     url: officialUrl,
     officialUrl,
     applyUrl: officialUrl,
-    pdfAttachments: /\.pdf($|\?)/i.test(officialUrl) ? [officialUrl] : [],
+    pdfAttachments: isPdfLikeDocumentUrl(officialUrl) ? [officialUrl] : [],
     logoUrl,
     downloadedFiles: [],
     sourceRank: SOURCE_PRIORITY.rss_feed,
@@ -693,10 +1009,12 @@ function mapHtmlJob(row, source) {
   const title = normalizeWhitespace(row.title || `${organization} ประกาศรับสมัครงาน`)
   const description = stripHtml(row.description || title)
   const officialUrl = resolveUrl(row.link, source.officialApi || source.baseUrl) || source.baseUrl
-  const posted = normalizeDate(row.publishedAt || row.posted)
+  const extractedDates = extractThaiDatesFromText(title)
+  const posted = normalizeDate(row.publishedAt || row.posted) || extractedDates[0] || null
+  const inferredDeadline = normalizeDate(row.deadline) || (extractedDates.length >= 2 ? extractedDates[extractedDates.length - 1] : null)
   const reliability = getReliability(source.officialApi || source.baseUrl)
   const recordSeed = row.id || row.link || `${title}|${posted || ''}`
-  const pdfAttachments = /\.pdf($|\?)/i.test(officialUrl) ? [officialUrl] : []
+  const pdfAttachments = isPdfLikeDocumentUrl(officialUrl) ? [officialUrl] : []
   const category = inferJobCategory(
     { title, department: organization, ministry: source.ministry, officialUrl, category: row.category },
     source,
@@ -716,7 +1034,8 @@ function mapHtmlJob(row, source) {
     province: 'ไม่ระบุ',
     salary: null,
     positions: 1,
-    deadline: normalizeDate(row.deadline),
+    deadline: inferredDeadline,
+    applyStartDate: extractedDates.length >= 2 ? extractedDates[0] : null,
     publishDate: posted,
     posted,
     qualification: '',
@@ -832,6 +1151,24 @@ const SOURCE_PARSERS = {
     responseType: 'text',
     priorityType: 'html_page',
     getRows: parseHtmlJobItems,
+    mapRow: mapHtmlJob,
+  },
+  wp_json_jobs: {
+    accept: 'application/json',
+    responseType: 'json',
+    priorityType: 'structured_json',
+    getRows: (payload) => {
+      const arr = Array.isArray(payload) ? payload : []
+      return arr
+        .map((post) => ({
+          id: String(post.id || ''),
+          title: stripHtml(post.title?.rendered || ''),
+          link: post.link || post.guid?.rendered || '',
+          description: stripHtml(post.excerpt?.rendered || post.content?.rendered || '').slice(0, 800),
+          publishedAt: post.date || '',
+        }))
+        .filter((it) => isLikelyJobAnnouncement({ title: it.title, href: it.link }))
+    },
     mapRow: mapHtmlJob,
   },
 }

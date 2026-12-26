@@ -89,7 +89,8 @@ const ROUTE_META = {
   },
 }
 
-export function buildSeoMeta(pathname = '/', job = null, article = null) {
+export function buildSeoMeta(pathname = '/', job = null, article = null, options = {}) {
+  const yearly2569Count = Number(options?.yearly2569Count) || 0
   if (article) {
     return {
       title: `${article.title} | รวมงานราชการไทย`,
@@ -118,6 +119,19 @@ export function buildSeoMeta(pathname = '/', job = null, article = null) {
   }
 
   const base = ROUTE_META[pathname] ?? ROUTE_META['/']
+  if (pathname === '/' && yearly2569Count > 0) {
+    const countLabel = `${yearly2569Count.toLocaleString('th-TH')} ตำแหน่งที่เปิดรับทั้งปี 2569`
+    return {
+      ...base,
+      title: `หางานราชการ.com | รวมงานราชการไทย · ${countLabel}`,
+      description: `${countLabel} · ${DEFAULT_DESCRIPTION}`,
+      keywords: `${countLabel}, ${base.keywords || DEFAULT_KEYWORDS}`,
+      canonicalPath: pathname,
+      type: 'website',
+      robots: base.robots ?? 'index,follow,max-image-preview:large,max-snippet:-1',
+      image: DEFAULT_OG_IMAGE,
+    }
+  }
   return {
     ...base,
     keywords: base.keywords || DEFAULT_KEYWORDS,
@@ -143,8 +157,12 @@ export function toAsciiCanonicalUrl(path = '/') {
   }
 }
 
-export function buildStructuredData(pathname = '/', job = null, article = null, jobsList = []) {
+export function buildStructuredData(pathname = '/', job = null, article = null, jobsList = [], options = {}) {
   if (String(pathname).startsWith('/admin')) return []
+  const yearly2569Count = Number(options?.yearly2569Count) || 0
+  const yearlyLabel = yearly2569Count > 0
+    ? `${yearly2569Count.toLocaleString('th-TH')} ตำแหน่งที่เปิดรับทั้งปี 2569`
+    : 'ประกาศรับสมัครงานราชการทั้งปี 2569'
 
   const graph = [
     {
@@ -152,7 +170,8 @@ export function buildStructuredData(pathname = '/', job = null, article = null, 
       '@type': 'WebSite',
       '@id': `${ASCII_SITE_URL}#website`,
       name: 'หางานราชการ.com',
-      alternateName: ['รวมงานราชการไทย', 'สอบราชการล่าสุด', 'ศูนย์รวมประกาศงานราชการไทย'],
+      description: yearly2569Count > 0 ? `${yearlyLabel} — ${DEFAULT_DESCRIPTION}` : DEFAULT_DESCRIPTION,
+      alternateName: ['รวมงานราชการไทย', yearlyLabel, 'สอบราชการล่าสุด', 'ศูนย์รวมประกาศงานราชการไทย'],
       url: ASCII_SITE_URL,
       inLanguage: 'th-TH',
       potentialAction: {
@@ -178,11 +197,20 @@ export function buildStructuredData(pathname = '/', job = null, article = null, 
   ]
 
   if (pathname === '/' && !job && !article) {
+    if (yearly2569Count > 0) {
+      graph.push(
+        buildBreadcrumb([
+          { name: 'หางานราชการ.com', path: '/' },
+          { name: yearlyLabel, path: '/?year=2569' },
+        ]),
+      )
+    }
     if (Array.isArray(jobsList) && jobsList.length > 0) {
       graph.push({
         '@context': 'https://schema.org',
         '@type': 'ItemList',
-        name: 'ประกาศรับสมัครงานราชการล่าสุดในประเทศไทย',
+        name: yearlyLabel,
+        numberOfItems: yearly2569Count || jobsList.length,
         itemListElement: jobsList.slice(0, 12).map((item, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
