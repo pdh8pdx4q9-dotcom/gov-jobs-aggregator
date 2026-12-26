@@ -4,7 +4,7 @@ import { getLiveApiBase, getStaticDataUrl } from '../utils/apiConfig'
 import { withEffectiveJobCategory } from '../utils/categoryClassifier'
 
 export function useJobs(
-  { search = '', category = 'all', region = 'all', sort = 'deadline', includeArchived = false, enabled = true } = {}
+  { search = '', category = 'all', region = 'all', sort = 'deadline', showClosed = false, includeArchived = false, enabled = true } = {}
 ) {
   const [jobs, setJobs] = useState([])
   const [stats, setStats] = useState(getMockStats())
@@ -74,6 +74,7 @@ export function useJobs(
             category,
             region,
             sort,
+            showClosed: showClosed ? 'true' : 'false',
             includeArchived: includeArchived ? 'true' : 'false',
           })}`,
           { signal: AbortSignal.timeout(3500) },
@@ -115,7 +116,7 @@ export function useJobs(
     return () => {
       cancelled = true
     }
-  }, [search, category, region, sort, includeArchived, enabled])
+  }, [search, category, region, sort, showClosed, includeArchived, enabled])
 
   if (!enabled) {
     return {

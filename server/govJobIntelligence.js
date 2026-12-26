@@ -786,22 +786,77 @@ const EXCLUDED_NON_JOB_PATTERNS = [
   'no gift policy',
   'thaipbs verify',
   'ประกาศนโยบาย',
+  'นโยบายเว็บไซต์',
+  'website-policy',
+  'privacy-policy',
   'ขั้นตอนการรับสมัครพนักงาน',
   'ตรวจสอบสถานะการรับสมัคร',
+  'สมัครงานผ่านระบบ online',
+  'ติดต่อเรา',
+  'ถาม–ตอบ',
+  'ถาม-ตอบ',
+  '/web/contact',
+  '/web/faq',
+  '/web/job_openings',
+  '/category/recruitment',
   'สำหรับพนักงาน',
   'สมัครสมาชิก (พนักงาน)',
   'สมัครสมาชิก (ลูกจ้าง)',
   'ขึ้นทะเบียนผู้ผลิต',
+  'facebook.com',
+  'fb.com',
+  'twitter.com',
+  'x.com',
+  'lineit.line.me',
+  'line.me',
+  'instagram.com',
+  'tiktok.com',
+  'share.php',
+  'sharer.php',
+  'intent/tweet',
   'youtu.be',
   'youtube.com',
 ]
+
+function cleanAgencyDisplayName(name = '') {
+  return normalizeWhitespace(String(name || '').replace(/\s*\((?:WEB|PORT|FB|IG|TT|DIR)\d+\)\s*/gi, ' '))
+}
+
+function formatHiringAgencyHeading(rawTitle = '', agencyName = '') {
+  let cleanTitle = normalizeWhitespace(
+    String(rawTitle || '')
+      .replace(/\s*ดูรายละเอียด\s*$/i, '')
+      .replace(/\s*คลิกที่นี่\s*$/i, '')
+      .replace(/\s*อ่านต่อ\s*$/i, ''),
+  )
+  const cleanAgency = cleanAgencyDisplayName(agencyName)
+  if (!cleanTitle) return cleanAgency ? `${cleanAgency} ประกาศรับสมัครงาน` : ''
+  if (!cleanAgency) return cleanTitle
+
+  const shortAgencyToken = cleanAgency
+    .replace(/\(.*?\)/g, '')
+    .replace(/^(บริษัท|องค์การ|สำนักงาน|กรม|กระทรวง)/, '')
+    .trim()
+    .slice(0, 12)
+
+  const alreadyMentionsAgency =
+    cleanTitle.includes(cleanAgency) ||
+    (shortAgencyToken.length >= 4 && cleanTitle.includes(shortAgencyToken)) ||
+    /^(ประกาศ|กรม|กระทรวง|สำนักงาน|กอง|ศาล|โรงพยาบาล|มหาวิทยาลัย|เทศบาล|องค์การ|การไฟฟ้า|การประปา|การรถไฟ|ธนาคาร|บริษัท)/.test(cleanTitle)
+
+  if (alreadyMentionsAgency) return cleanTitle
+  return `${cleanAgency} — ${cleanTitle}`
+}
 
 function isExcludedNonJobAnnouncement({ title = '', href = '' } = {}) {
   const text = normalizeWhitespace(`${title} ${href}`).toLowerCase()
   if (!text) return true
   if (EXCLUDED_NON_JOB_PATTERNS.some((kw) => text.includes(kw))) return true
   const cleanTitle = normalizeWhitespace(title)
-  if (!cleanTitle || cleanTitle.length < 8 || /^https?:\/\//i.test(cleanTitle)) {
+  if (!cleanTitle || cleanTitle.length < 10 || /^https?:\/\//i.test(cleanTitle)) {
+    return true
+  }
+  if (/^(facebook|x\s*twitter|twitter|line(?:\s+line)?|egat\s*career|recruitment|career|jobs?)$/i.test(cleanTitle)) {
     return true
   }
   // Skip pure navigation hub links that have no specific announcement
@@ -814,9 +869,10 @@ function isExcludedNonJobAnnouncement({ title = '', href = '' } = {}) {
 }
 
 function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
-  const text = normalizeWhitespace(`${title} ${href}`).toLowerCase()
-  if (!text) return false
   if (isExcludedNonJobAnnouncement({ title, href })) return false
+  // Match ONLY on the actual announcement title (never let a share URL containing 'recruitment' pass!)
+  const titleLower = normalizeWhitespace(title).toLowerCase()
+  if (!titleLower) return false
   return [
     'รับสมัคร',
     'สมัครงาน',
@@ -838,11 +894,8 @@ function isLikelyJobAnnouncement({ title = '', href = '' } = {}) {
     'ผู้สอบแข่งขันได้',
     'ขึ้นบัญชี',
     'เรียกบรรจุ',
-    'recruit',
-    'job',
-    'career',
-    '.pdf',
-  ].some((keyword) => text.includes(keyword))
+    'ตำแหน่งงานประจำวันที่',
+  ].some((keyword) => titleLower.includes(keyword))
 }
 
 function parseHtmlJobItems(html = '') {
@@ -950,8 +1003,8 @@ function parseRssItems(xml = '') {
 }
 
 function mapRssJob(row, source) {
-  const organization = normalizeWhitespace(source.organization || source.name)
-  const title = normalizeWhitespace(row.title || `${organization} ประกาศรับสมัครงาน`)
+  const organization = cleanAgencyDisplayName(source.organization || source.name)
+  const title = formatHiringAgencyHeading(row.title || `${organization} ประกาศรับสมัครงาน`, organization)
   const description = stripHtml(row.description || '')
   const officialUrl = resolveUrl(row.link, source.baseUrl) || source.baseUrl
   const posted = normalizeDate(row.publishedAt)
@@ -985,7 +1038,7 @@ function mapRssJob(row, source) {
     education: null,
     type: 'ไม่ระบุ',
     employmentType: 'ไม่ระบุ',
-    source: source.name,
+    source: organization || cleanAgencyDisplayName(source.name),
     url: officialUrl,
     officialUrl,
     applyUrl: officialUrl,
@@ -1005,8 +1058,8 @@ function mapRssJob(row, source) {
 }
 
 function mapHtmlJob(row, source) {
-  const organization = normalizeWhitespace(source.organization || source.name)
-  const title = normalizeWhitespace(row.title || `${organization} ประกาศรับสมัครงาน`)
+  const organization = cleanAgencyDisplayName(source.organization || source.name)
+  const title = formatHiringAgencyHeading(row.title || `${organization} ประกาศรับสมัครงาน`, organization)
   const description = stripHtml(row.description || title)
   const officialUrl = resolveUrl(row.link, source.officialApi || source.baseUrl) || source.baseUrl
   const extractedDates = extractThaiDatesFromText(title)
@@ -1044,7 +1097,7 @@ function mapHtmlJob(row, source) {
     education: null,
     type: 'ไม่ระบุ',
     employmentType: 'ไม่ระบุ',
-    source: source.name,
+    source: organization || cleanAgencyDisplayName(source.name),
     url: officialUrl,
     officialUrl,
     applyUrl: officialUrl,
@@ -1651,8 +1704,10 @@ module.exports = {
   SOURCE_PRIORITY,
   SOURCE_PARSERS,
   buildResponseSchema,
+  cleanAgencyDisplayName,
   createParserFailureArtifact,
   discoverSource,
+  formatHiringAgencyHeading,
   generateJobHash,
   getReliability,
   getSourceParser,

@@ -199,36 +199,36 @@ export default function JobDetail() {
           ))}
         </div>
 
-        {/* Quick Qualification & Career Recap Set (#3) */}
+        {/* Qualification & Career Recap Set (#3 — removed "(Quick Recap)" text per user request) */}
         {insights?.recap && (
           <section className="mb-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-blue-50/60 to-white p-4 shadow-2xs">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-sm sm:text-base font-extrabold text-thai-blue flex items-center gap-1.5">
-                <span>✨</span> สรุปคุณสมบัติ & เส้นทางตำแหน่งแบบย่อ (Quick Recap)
+              <h3 className="text-base sm:text-lg font-extrabold text-thai-blue flex items-center gap-1.5">
+                <span>✨</span> สรุปคุณสมบัติ &amp; เส้นทางตำแหน่งแบบย่อ
               </h3>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-thai-blue shrink-0">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-thai-blue shrink-0">
                 อ่านเข้าใจง่ายใน 30 วินาที
               </span>
             </div>
 
             <div className="space-y-2.5">
-              <div className="rounded-xl bg-white border border-indigo-100 p-3">
-                <p className="text-xs font-bold text-indigo-900 mb-1">🎖️ ถ้าสอบติดจะได้เป็นอะไร?</p>
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+              <div className="rounded-xl bg-white border border-indigo-100 p-3.5">
+                <p className="text-sm font-bold text-indigo-900 mb-1">🎖️ ถ้าสอบติดจะได้เป็นอะไร?</p>
+                <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
                   {insights.recap.careerOutcome}
                 </p>
               </div>
 
-              <div className="rounded-xl bg-white border border-indigo-100 p-3">
-                <p className="text-xs font-bold text-emerald-900 mb-1">🎓 สาขาที่เปิดรับ & เงื่อนไข ก.พ. ภาค ก.</p>
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+              <div className="rounded-xl bg-white border border-indigo-100 p-3.5">
+                <p className="text-sm font-bold text-emerald-900 mb-1">🎓 สาขาที่เปิดรับ &amp; เงื่อนไข ก.พ. ภาค ก.</p>
+                <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
                   {insights.recap.acceptedMajors}
                 </p>
               </div>
 
-              <div className="rounded-xl bg-white border border-indigo-100 p-3">
-                <p className="text-xs font-bold text-amber-900 mb-1">📝 วิชาที่ต้องสอบ / หลักสูตรคัดเลือก</p>
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+              <div className="rounded-xl bg-white border border-indigo-100 p-3.5">
+                <p className="text-sm font-bold text-amber-900 mb-1">📝 วิชาที่ต้องสอบ / หลักสูตรคัดเลือก</p>
+                <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
                   {insights.recap.examSubjects}
                 </p>
               </div>

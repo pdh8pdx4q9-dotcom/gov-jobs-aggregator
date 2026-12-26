@@ -38,7 +38,7 @@ export const SOURCES = [
     url: 'https://www.doe.go.th/prd/main',
     resultUrl: 'https://www.doe.go.th/prd/main',
     logo: '🏢',
-    logoUrl: '/logos/agencies/doe.go.th.png',
+    logoUrl: '/logos/agencies/doe.go.th.png?v=3',
     category: 'central',
   },
   {
@@ -88,7 +88,7 @@ export const SOURCES = [
     url: 'https://www.dla.go.th/',
     resultUrl: 'https://dla.thaijobjob.com/',
     logo: '🏘️',
-    logoUrl: '/logos/agencies/dla.go.th.png',
+    logoUrl: '/logos/agencies/dla.go.th.png?v=3',
     category: 'local',
   },
   {

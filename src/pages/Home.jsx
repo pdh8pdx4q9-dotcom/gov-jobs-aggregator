@@ -40,6 +40,7 @@ export default function Home() {
   const [region, setRegion] = useState('all')
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
+  const [onlyClosedMode, setOnlyClosedMode] = useState(false)
   const [includeArchived, setIncludeArchived] = useState(false)
   const [copiedShare, setCopiedShare] = useState(false)
   const [pageSize, setPageSize] = useState(20)
@@ -53,6 +54,7 @@ export default function Home() {
     category,
     region,
     sort: onlyToday ? 'newest' : sort,
+    showClosed,
     includeArchived,
   })
   const { articles: matchedArticles } = useArticles(search)
@@ -94,8 +96,6 @@ export default function Home() {
     ? Number(stats.addedToday)
     : todayTargetList.length
 
-  const showClosedOrArchived = showClosed || includeArchived || Boolean(search.trim())
-
   // Point #1: When an upstream source has NO active open recruitment, automatically show its official exam result / shortlist announcements in place of open recruitment (keeping menus separate!)
   const sourcesWithOpenRecruitment = useMemo(() => {
     const openSources = new Set()
@@ -109,11 +109,54 @@ export default function Home() {
     return openSources
   }, [apiJobs])
 
-  const { baseFiltered, includesRecentClosedFallback } = useMemo(() => {
-    if (showClosedOrArchived) {
-      return { baseFiltered: apiJobs, includesRecentClosedFallback: false }
+  const { baseFiltered, closedOrWaitingCount, includesRecentClosedFallback } = useMemo(() => {
+    const isClosedOrExamItem = (j) => {
+      const stage = getExamStage(j)
+      return (
+        getStatus(j.deadline) === 'closed' ||
+        stage === 'awaiting_result' ||
+        stage === 'result_announced' ||
+        stage === 'shortlist_announced'
+      )
     }
 
+    // 1. When user checks "📦 ค้นหาคลังงานเก่า (1-5 ปี)" without search text, place archived items right on Page 1 so the table updates visibly!
+    if (includeArchived && !showClosed) {
+      const archFirst = apiJobs.filter((j) => j.is_archived)
+      const openRest = apiJobs.filter((j) => !j.is_archived && getStatus(j.deadline) !== 'closed')
+      return {
+        baseFiltered: search.trim() ? apiJobs : [...archFirst, ...openRest],
+        closedOrWaitingCount: archFirst.length,
+        includesRecentClosedFallback: false,
+      }
+    }
+
+    // 2. When user checks "แสดงที่ปิดรับแล้ว / รอผลสอบ", immediately refresh Page 1 with closed / awaiting-result announcements on top!
+    if (showClosed) {
+      const closedAndExam = apiJobs
+        .filter((j) => !j.is_archived && isClosedOrExamItem(j))
+        .sort((a, b) => String(b.deadline || b.posted || '').localeCompare(String(a.deadline || a.posted || '')))
+      const openItems = apiJobs.filter((j) => !j.is_archived && !isClosedOrExamItem(j))
+      const archItems = includeArchived ? apiJobs.filter((j) => j.is_archived) : []
+      return {
+        baseFiltered: onlyClosedMode
+          ? [...closedAndExam, ...archItems]
+          : [...closedAndExam, ...openItems, ...archItems],
+        closedOrWaitingCount: closedAndExam.length,
+        includesRecentClosedFallback: false,
+      }
+    }
+
+    // 3. When user types a search query, search across all returned jobs
+    if (search.trim()) {
+      return {
+        baseFiltered: apiJobs,
+        closedOrWaitingCount: apiJobs.filter(isClosedOrExamItem).length,
+        includesRecentClosedFallback: false,
+      }
+    }
+
+    // 4. Default unchecked view: show currently-open jobs + exam-result fallback when a source has 0 open jobs
     const activeNonArchived = apiJobs.filter((j) => !j.is_archived)
     const archivedSupplementalPool = category !== 'all' ? apiJobs.filter((j) => j.is_archived) : []
     const primaryOpenOrExam = []
@@ -142,7 +185,6 @@ export default function Home() {
       closedPoolByCategory.get(catKey).push(archJob)
     }
 
-    // When a specific category is clicked, place currently-open recruitment ahead of exam notices
     if (category !== 'all') {
       primaryOpenOrExam.sort((a, b) => {
         const aExam = ['result_announced', 'shortlist_announced'].includes(getExamStage(a)) ? 1 : 0
@@ -151,38 +193,23 @@ export default function Home() {
       })
     }
 
-    // Point #3: When a category (such as local ท้องถิ่น or soe รัฐวิสาหกิจ) has few currently-open jobs,
-    // automatically supplement it with recent closed announcements from that category so the page never looks sparse!
-    const MIN_PER_CATEGORY = category === 'all' ? 12 : 24
-    const openCountByCategory = new Map()
-    for (const j of primaryOpenOrExam) {
-      const catKey = j.category || 'central'
-      openCountByCategory.set(catKey, (openCountByCategory.get(catKey) || 0) + 1)
-    }
-
-    const targetCategories =
-      category === 'all'
-        ? ['local', 'soe', 'edu', 'hospital', 'police', 'judge', 'central']
-        : [category]
-
+    // Supplement recent closed announcements ONLY when a selected category has few open/exam items (< 6)
     const supplementalClosed = []
-    for (const catKey of targetCategories) {
-      const currentCount = openCountByCategory.get(catKey) || 0
-      if (currentCount >= MIN_PER_CATEGORY) continue
-      const candidates = (closedPoolByCategory.get(catKey) || []).slice().sort((a, b) => {
+    if (category !== 'all' && primaryOpenOrExam.length < 6) {
+      const candidates = (closedPoolByCategory.get(category) || []).slice().sort((a, b) => {
         const da = String(a.deadline || a.posted || '')
         const db = String(b.deadline || b.posted || '')
         return db.localeCompare(da)
       })
-      const needed = MIN_PER_CATEGORY - currentCount
-      supplementalClosed.push(...candidates.slice(0, needed))
+      supplementalClosed.push(...candidates.slice(0, 12 - primaryOpenOrExam.length))
     }
 
     return {
       baseFiltered: [...primaryOpenOrExam, ...supplementalClosed],
+      closedOrWaitingCount: activeNonArchived.filter(isClosedOrExamItem).length,
       includesRecentClosedFallback: category !== 'all' && supplementalClosed.length > 0,
     }
-  }, [apiJobs, showClosedOrArchived, sourcesWithOpenRecruitment, category])
+  }, [apiJobs, showClosed, onlyClosedMode, includeArchived, search, sourcesWithOpenRecruitment, category])
 
   const yearly2569Count = Number(stats.yearly2569Jobs || stats.totalJobs || 0)
 
@@ -443,28 +470,36 @@ export default function Home() {
           ))}
         </select>
 
-        <label className="flex items-center gap-1.5 text-xs text-gray-700 font-medium cursor-pointer">
+        <label className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-800 font-medium cursor-pointer select-none">
           <input
             type="checkbox"
             checked={showClosed}
-            onChange={e => setShowClosed(e.target.checked)}
-            className="rounded"
+            onChange={e => {
+              const checked = e.target.checked
+              setShowClosed(checked)
+              setOnlyClosedMode(checked)
+              if (checked) setOnlyToday(false)
+              setPage(1)
+            }}
+            className="rounded w-4 h-4 accent-thai-blue"
           />
           แสดงที่ปิดรับแล้ว / รอผลสอบ
         </label>
 
         <label
-          className="flex items-center gap-1.5 text-xs text-gray-700 font-medium cursor-pointer"
+          className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-800 font-medium cursor-pointer select-none"
           title="ค้นหารวมประกาศในคลังงานเก่า (หมดเขตเกิน 1 ปี และเก็บไว้ไม่เกิน 5 ปี ก่อนระบบกวาดลบอัตโนมัติรอบปี)"
         >
           <input
             type="checkbox"
             checked={includeArchived}
             onChange={e => {
-              setIncludeArchived(e.target.checked)
-              if (e.target.checked) setOnlyToday(false)
+              const checked = e.target.checked
+              setIncludeArchived(checked)
+              if (checked) setOnlyToday(false)
+              setPage(1)
             }}
-            className="rounded"
+            className="rounded w-4 h-4 accent-thai-blue"
           />
           📦 ค้นหาคลังงานเก่า (1–5 ปี{stats.archivedJobs ? `: ${stats.archivedJobs}` : ''})
         </label>
@@ -490,6 +525,32 @@ export default function Home() {
 
       {/* Dedicated Today's Newly Added Jobs Section Header when ✨ วันนี้อัปเดตใหม่ is clicked (#1) */}
       <div id="today-jobs-section" ref={jobListRef} />
+      {showClosed && (
+        <div className="mb-3.5 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs sm:text-sm text-amber-950 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            📋 กำลังแสดง <strong>ตำแหน่งที่ปิดรับสมัครแล้ว / อยู่ระหว่างรอและประกาศผลสอบ</strong> ({closedOrWaitingCount.toLocaleString()} รายการ)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOnlyClosedMode(prev => !prev)}
+              className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-xs font-semibold cursor-pointer"
+            >
+              {onlyClosedMode ? 'แสดงรวมงานที่เปิดรับด้วย' : 'ดูเฉพาะที่ปิดรับ/รอผลสอบเท่านั้น'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowClosed(false)
+                setOnlyClosedMode(false)
+              }}
+              className="px-2.5 py-1 rounded-lg bg-amber-700 text-white hover:bg-amber-800 text-xs font-semibold cursor-pointer"
+            >
+              ✕ กลับไปดูงานที่เปิดรับ
+            </button>
+          </div>
+        </div>
+      )}
       {includesRecentClosedFallback && !onlyToday && (
         <div className="mb-3.5 rounded-xl border border-blue-200 bg-blue-50/75 px-3.5 py-2.5 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
           <span>

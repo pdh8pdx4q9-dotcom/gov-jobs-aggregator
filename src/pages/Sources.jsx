@@ -56,7 +56,7 @@ export default function Sources() {
                       href={source.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center text-2xl shrink-0 overflow-hidden border border-slate-200 shadow-2xs p-1.5"
+                      className="w-16 h-16 rounded-2xl bg-white flex items-center justify-center text-2xl shrink-0 overflow-hidden border border-slate-200 shadow-2xs p-1"
                     >
                       {showImg ? (
                         <img
@@ -76,11 +76,11 @@ export default function Sources() {
                         href={source.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-bold text-sm sm:text-base text-gray-900 group-hover:text-thai-blue transition-colors block truncate"
+                        className="font-bold text-base text-gray-900 group-hover:text-thai-blue transition-colors block truncate"
                       >
                         {source.name}
                       </a>
-                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{source.description}</p>
+                      <p className="text-xs sm:text-sm text-gray-600 mt-0.5 line-clamp-2">{source.description}</p>
 
                       <div className="flex flex-wrap items-center gap-2 mt-2.5">
                         <a

@@ -113,7 +113,8 @@ describe('JobDetail', () => {
     expect(screen.queryByRole('dialog', { name: /อ่านเต็มจอ/i })).not.toBeInTheDocument()
     expect(screen.getByText('ข้อมูลล่าสุดจากฐานข้อมูล')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /ความคิดเห็นเกี่ยวกับตำแหน่งนี้/i })).toBeInTheDocument()
-    expect(screen.getByText('Facebook เชื่อมต่ออัตโนมัติ')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /เชื่อม Facebook/i })).toBeInTheDocument()
+    expect(screen.queryByText(/Quick Recap/i)).not.toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /นักวิเคราะห์ระบบ/i })).toHaveAttribute('href', '/job/1000')
   })
 

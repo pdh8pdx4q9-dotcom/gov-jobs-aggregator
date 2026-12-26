@@ -24,6 +24,15 @@ const BLOCKED_UNSAFE_DOMAINS = [
   'thailandpost.com', // Non-official; official is thailandpost.co.th
   'job.pea.co.th', // Dead DNS; official is pea.thaijobjob.com / pea.co.th
   'nfe.go.th', // Dead DNS; renamed to dole.go.th
+  'facebook.com',
+  'fb.com',
+  'twitter.com',
+  'x.com',
+  'line.me',
+  'lineit.line.me',
+  'instagram.com',
+  'tiktok.com',
+  'linkedin.com',
   'abovedomains.com',
   'sedoparking.com',
   'bodis.com',

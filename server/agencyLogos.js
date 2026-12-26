@@ -161,7 +161,7 @@ const AGENCY_RULES = [
   {
     id: 'dla',
     category: 'local',
-    logoUrl: '/logos/dla.svg',
+    logoUrl: '/logos/agencies/dla.go.th.png?v=3',
     keywords: [
       'กรมส่งเสริมการปกครองท้องถิ่น',
       'องค์การบริหารส่วนตำบล',
@@ -189,7 +189,7 @@ const AGENCY_RULES = [
   {
     id: 'doe',
     category: 'central',
-    logoUrl: '/logos/doe.svg',
+    logoUrl: '/logos/agencies/doe.go.th.png?v=3',
     keywords: [
       'กรมการจัดหางาน',
       'สำนักงานจัดหางาน',

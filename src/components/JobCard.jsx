@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { getDaysLeft, getStatus } from '../data/jobs'
-import { cleanField } from '../utils/formatField'
+import { cleanField, cleanJobHeading } from '../utils/formatField'
 import { getExamStage } from '../utils/examResults'
 import AgencyLogo from './AgencyLogo'
 
@@ -90,16 +90,16 @@ export default function JobCard({ job, isFav, onToggleFav }) {
       ) : null}
 
       <div className="relative z-10 pointer-events-none flex items-start gap-3 mb-3">
-        <AgencyLogo job={job} sizeClass="w-11 h-11" imgClass="w-9 h-9" />
+        <AgencyLogo job={job} sizeClass="w-12 h-12" imgClass="w-10 h-10" />
         <div className="flex-1 min-w-0">
-          <p className={`font-semibold ${isClosed ? 'text-red-950' : 'text-gray-900 group-hover:text-thai-blue'} transition-colors block leading-tight`}>
-            {job.title}
+          <p className={`text-base font-bold ${isClosed ? 'text-red-950' : 'text-gray-900 group-hover:text-thai-blue'} transition-colors block leading-snug`}>
+            {cleanJobHeading(job.title, job.department)}
           </p>
-          <p className={`text-sm mt-0.5 truncate ${isClosed ? 'text-red-700' : 'text-gray-500'}`}>{cleanField(job.department)}</p>
+          <p className={`text-sm mt-0.5 font-medium truncate ${isClosed ? 'text-red-700' : 'text-gray-600'}`}>{cleanField(job.department)}</p>
         </div>
       </div>
 
-      <div className={`relative z-10 pointer-events-none grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-3 ${isClosed ? 'text-red-800' : 'text-gray-500'}`}>
+      <div className={`relative z-10 pointer-events-none grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:text-sm mb-3 ${isClosed ? 'text-red-800' : 'text-gray-600'}`}>
         <span className="flex items-center gap-1 truncate">
           <span>📍</span> {cleanField(job.location)}
         </span>
