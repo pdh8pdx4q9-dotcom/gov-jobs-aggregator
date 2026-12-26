@@ -162,6 +162,27 @@ async function archiveExpiredJobsOverOneYear(mainPool, archivePool) {
   const idsToDelete = []
 
   for (const row of expiredRows) {
+    if (row.content_hash) {
+      const existingByHash = await archivePool.query(
+        `SELECT archive_id FROM archived_jobs WHERE content_hash = $1 LIMIT 1`,
+        [row.content_hash],
+      )
+      if (existingByHash.rows.length > 0) {
+        await archivePool.query(
+          `UPDATE archived_jobs
+           SET category = $1,
+               logo_url = COALESCE($2, logo_url),
+               apply_url = COALESCE($3, apply_url),
+               archived_at = NOW()
+           WHERE archive_id = $4`,
+          [row.category, row.logo_url, row.apply_url, existingByHash.rows[0].archive_id],
+        )
+        archivedCount += 1
+        idsToDelete.push(row.id)
+        continue
+      }
+    }
+
     await archivePool.query(
       `INSERT INTO archived_jobs (
         original_job_id, title, department, ministry, category, region, location,

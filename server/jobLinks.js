@@ -43,6 +43,15 @@ const BLOCKED_UNSAFE_DOMAINS = [
 const GAMBLING_HOST_PATTERN =
   /(?:^|[.-])(?:ufa|ufabet|pgslot|slotxo|slot|betflik|joker123|1xbet|sbobet|casino|baccarat|bakara|lotto|huay|poker|roulette|gclub|sagaming|sexybaccarat|777slot|888bet|168bet|789bet)[a-z0-9-]*(?:$|\.)/i
 
+const dynamicBlockedDomains = new Set()
+
+function registerDynamicBlockedDomain(domain) {
+  const clean = String(domain || '').trim().toLowerCase().replace(/^www\./, '')
+  if (clean && !clean.endsWith('.go.th')) {
+    dynamicBlockedDomains.add(clean)
+  }
+}
+
 const OFFICIAL_APPLY_URLS = [
   {
     match: ['ก.พ.', 'ocsc', 'job.ocsc.go.th'],
@@ -153,7 +162,10 @@ function isUnsafeOrGamblingUrl(value) {
   try {
     const parsed = new URL(firstToken)
     const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '')
-    if (BLOCKED_UNSAFE_DOMAINS.some(domain => hostname === domain || hostname.endsWith(`.${domain}`))) {
+    if (
+      BLOCKED_UNSAFE_DOMAINS.some(domain => hostname === domain || hostname.endsWith(`.${domain}`)) ||
+      [...dynamicBlockedDomains].some(domain => hostname === domain || hostname.endsWith(`.${domain}`))
+    ) {
       return true
     }
     const isGovDomain =
@@ -276,8 +288,10 @@ module.exports = {
   BLOCKED_UNSAFE_DOMAINS,
   COMPETITOR_DOMAINS,
   getCanonicalApplyUrl,
+  getOfficialApplyUrl,
   isCompetitorUrl,
   isUnsafeOrGamblingUrl,
+  registerDynamicBlockedDomain,
   resolveCanonicalApplyUrl,
   sanitizeExternalUrl,
   withCanonicalApplyUrl,

@@ -52,18 +52,34 @@ const AGENCY_RULES = [
       'ศาลยุติธรรม',
       'ศาลปกครอง',
       'ศาลรัฐธรรมนูญ',
+      'ศาลทหาร',
+      'ผู้ช่วยผู้พิพากษา',
+      'ผู้พิพากษา',
       'สำนักงานอัยการสูงสุด',
       'อัยการ',
       'ตุลาการ',
       'กระทรวงยุติธรรม',
       'กรมสอบสวนคดีพิเศษ',
+      'คดีพิเศษ',
       'กรมราชทัณฑ์',
       'กรมคุมประพฤติ',
       'กรมบังคับคดี',
+      'กรมพินิจและคุ้มครองเด็ก',
+      'สถาบันนิติวิทยาศาสตร์',
+      'สำนักงาน ป.ป.ช.',
+      'สำนักงาน ป.ป.ท.',
       'coj.go.th',
+      'coj.thaijobjob.com',
+      'op.thaijobjob.com',
       'ago.go.th',
+      'ago.thaijobjob.com',
+      'admincourt.go.th',
+      'admincourt.thaijobjob.com',
       'moj.go.th',
+      'moj.thaijobjob.com',
       'dsi.go.th',
+      'dsi.thaijobjob.com',
+      'correct.thaijobjob.com',
     ],
   },
   {
@@ -79,8 +95,15 @@ const AGENCY_RULES = [
       'กรมการแพทย์',
       'กรมอนามัย',
       'กรมสุขภาพจิต',
+      'กรมวิทยาศาสตร์การแพทย์',
+      'กรมสนับสนุนบริการสุขภาพ',
       'สำนักงานคณะกรรมการอาหารและยา',
+      'สำนักงานหลักประกันสุขภาพแห่งชาติ',
       'สาธารณสุข',
+      'พยาบาลวิชาชีพ',
+      'เภสัชกร',
+      'นายแพทย์',
+      'ทันตแพทย์',
       'สถาบันการแพทย์ฉุกเฉิน',
       'สภากาชาดไทย',
       'moph.go.th',
@@ -92,18 +115,30 @@ const AGENCY_RULES = [
     logoUrl: '/logos/edu.svg',
     keywords: [
       'กระทรวงศึกษาธิการ',
+      'สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน',
       'สำนักงานเขตพื้นที่การศึกษา',
       'สพฐ.',
       'สพป.',
       'สพม.',
+      'สำนักงานคณะกรรมการการอาชีวศึกษา',
       'อาชีวศึกษา',
+      'ก.ค.ศ.',
+      'กรมส่งเสริมการเรียนรู้',
+      'กศน.',
+      'สถาบันบัณฑิตพัฒนบริหารศาสตร์',
+      'nida',
       'มหาวิทยาลัย',
+      'ราชภัฏ',
+      'ราชมงคล',
       'วิทยาลัย',
       'โรงเรียน',
       'ครูผู้ช่วย',
       'กระทรวงการอุดมศึกษา',
       'อว.',
       'obec.go.th',
+      'otepc.go.th',
+      'otepc.thaijobjob.com',
+      'vec.go.th',
       'moe.go.th',
       'mhesi.go.th',
       '.ac.th',
@@ -115,10 +150,12 @@ const AGENCY_RULES = [
     logoUrl: '/logos/bma.svg',
     keywords: [
       'กรุงเทพมหานคร (กทม.)',
+      'กรุงเทพมหานคร',
       'สำนักงาน ก.ก.',
       'ข้าราชการกรุงเทพมหานคร',
       'สำนักงานเขต',
       'bangkok.go.th',
+      'bangkok.thaijobjob.com',
     ],
   },
   {
@@ -294,8 +331,22 @@ const IMAGE_CONTENT_TYPES = {
 }
 
 function buildSearchCorpus(record = {}, source = {}) {
-  // Prioritize job-specific agency fields over generic portal source names (like JOB OCSC)
+  // Prioritize hiring-agency identity fields BEFORE job title so e.g. BMA (กรุงเทพมหานคร) recruiting
+  // vocational grads or veterans stays 'local' instead of matching 'อาชีวศึกษา' or 'ทหาร' in title
   return {
+    agencyOnly: [
+      record.department,
+      record.organization,
+      record.ministry,
+      record.officialUrl,
+      record.official_url,
+      record.applyUrl,
+      record.apply_url,
+      record.url,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase(),
     specific: [
       record.department,
       record.organization,
@@ -327,7 +378,15 @@ function buildSearchCorpus(record = {}, source = {}) {
 function matchAgencyRule(record = {}, source = {}) {
   const corpus = buildSearchCorpus(record, source)
 
-  // First pass: check job-specific fields (excluding generic OCSC fallback so a Police job inside OCSC matches Police!)
+  // Pass 1: match hiring agency / domain first (department, ministry, official URL)
+  for (const rule of AGENCY_RULES) {
+    if (rule.id === 'ocsc') continue
+    if (rule.keywords.some((kw) => corpus.agencyOnly.includes(kw.toLowerCase()))) {
+      return rule
+    }
+  }
+
+  // Pass 2: match including job title (for multi-agency portals like DOE where department is DOE)
   for (const rule of AGENCY_RULES) {
     if (rule.id === 'ocsc') continue
     if (rule.keywords.some((kw) => corpus.specific.includes(kw.toLowerCase()))) {
@@ -335,7 +394,7 @@ function matchAgencyRule(record = {}, source = {}) {
     }
   }
 
-  // Second pass: check source-level metadata
+  // Pass 3: check source-level metadata
   for (const rule of AGENCY_RULES) {
     if (rule.keywords.some((kw) => corpus.fallback.includes(kw.toLowerCase()) || corpus.specific.includes(kw.toLowerCase()))) {
       return rule
@@ -346,12 +405,27 @@ function matchAgencyRule(record = {}, source = {}) {
 }
 
 function inferJobCategory(record = {}, source = {}) {
-  if (source.category && VALID_CATEGORIES.has(source.category)) {
+  // 1. Always check job-specific agency/department/ministry/title rules FIRST so multi-agency portals
+  //    (like JOB OCSC and DOE) accurately classify Courts/Prosecutors (judge), Military/Police (police),
+  //    Universities/Schools (edu), Hospitals/MOPH (hospital), Municipalities (local), and SOEs (soe)!
+  const specificRule = matchAgencyRule(record, {})
+  if (specificRule && specificRule.id !== 'ocsc' && VALID_CATEGORIES.has(specificRule.category)) {
+    return specificRule.category
+  }
+
+  // 2. Next check explicit dedicated source category (non-generic)
+  if (source.category && source.category !== 'central' && VALID_CATEGORIES.has(source.category)) {
     return source.category
   }
+
+  // 3. Check full rule including source metadata
   const rule = matchAgencyRule(record, source)
   if (rule && VALID_CATEGORIES.has(rule.category)) {
     return rule.category
+  }
+
+  if (source.category && VALID_CATEGORIES.has(source.category)) {
+    return source.category
   }
   if (record.category && VALID_CATEGORIES.has(record.category)) {
     return record.category

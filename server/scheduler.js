@@ -20,6 +20,10 @@ const {
 } = require('./archiveDb')
 const { ensureMonthlyArticleGenerated } = require('./monthlyArticleAgent')
 const { syncDailyJobFairs } = require('./jobFairScraper')
+const {
+  loadLastWeeklyAuditReport,
+  runWeeklyLinkAuditAndReplace,
+} = require('./weeklyLinkAuditor')
 
 const DEFAULT_MORNING_TIME = '07:00'
 const DEFAULT_TIMEZONE = 'Asia/Bangkok'
@@ -297,7 +301,14 @@ async function executeMorningUpdate({
     // 7. Export static JSON feed snapshot for static/CDN/Hostinger fallback
     const snapshotFile = await exportLiveJobsSnapshot(pool, targetArchivePool)
 
-    // 8. Monthly AI Career Article Writer (1 new article/month) & Daily Real Job Fair Scraper
+    // 8. Weekly Anti-Gambling & Expired-Domain Link Auditor + Auto-Replacement (runs once every 7 days)
+    const weeklyLinkAudit = await runWeeklyLinkAuditAndReplace({
+      pool,
+      force: trigger === 'manual_link_audit',
+      trigger,
+    }).catch((err) => ({ skipped: true, error: err.message }))
+
+    // 9. Monthly AI Career Article Writer (1 new article/month) & Daily Real Job Fair Scraper
     const { rows: activeSampleRows } = await pool
       .query(`SELECT title, department, positions, deadline FROM jobs WHERE deadline IS NULL OR deadline >= CURRENT_DATE ORDER BY positions DESC NULLS LAST LIMIT 60`)
       .catch(() => ({ rows: [] }))
@@ -323,6 +334,7 @@ async function executeMorningUpdate({
       ...maintenance,
       ...archiveReport,
       ...annualPurgeReport,
+      weeklyLinkAudit,
       monthlyArticle: articleReport,
       activeJobFair: jobFairReport?.activePopupFair?.title || null,
       probedPendingSources: discoveryProbe.probed,
@@ -426,13 +438,18 @@ function createDailyMorningScheduler({
   }
 
   async function getStatus() {
-    const dbCheck = await hasSuccessfulRunToday(pool, timeZone)
+    const [dbCheck, lastLinkAudit] = await Promise.all([
+      hasSuccessfulRunToday(pool, timeZone),
+      loadLastWeeklyAuditReport(),
+    ])
     return {
       enabled: Boolean(timer),
       running,
       scheduleTime: schedule.formatted,
       timeZone,
       cadence: 'daily_morning',
+      weeklyLinkAuditCadence: 'weekly_7_days',
+      lastLinkAudit,
       officialSourcesOnly: true,
       ranToday: dbCheck.ranToday,
       lastRunAt: lastRunAt || dbCheck.lastRunAt,
@@ -452,8 +469,19 @@ function createDailyMorningScheduler({
     }
   }
 
+  async function runLinkAuditNow(trigger = 'admin_manual_audit') {
+    const auditReport = await runWeeklyLinkAuditAndReplace({
+      pool,
+      force: true,
+      trigger,
+    })
+    await exportLiveJobsSnapshot(pool, archivePool).catch(() => {})
+    return auditReport
+  }
+
   return {
     getStatus,
+    runLinkAuditNow,
     runNow,
     start,
     stop,

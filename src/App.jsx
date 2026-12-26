@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import Header from './components/Header'
 import Footer from './components/Footer'
@@ -16,11 +17,32 @@ import AdminAds from './pages/AdminAds'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminLogin from './pages/AdminLogin'
 import { hasAdminSession } from './services/ads'
+import { toPrettyThaiShareUrl } from './utils/shareLink'
+
+function PrettyThaiCopyBridge() {
+  const { pathname, search } = useLocation()
+  useEffect(() => {
+    const onCopy = (event) => {
+      const activeTag = document.activeElement?.tagName
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return
+      const selected = globalThis.getSelection?.()?.toString() || ''
+      if (selected.trim()) return
+      if (event.clipboardData) {
+        event.clipboardData.setData('text/plain', toPrettyThaiShareUrl(pathname, search))
+        event.preventDefault()
+      }
+    }
+    document.addEventListener('copy', onCopy)
+    return () => document.removeEventListener('copy', onCopy)
+  }, [pathname, search])
+  return null
+}
 
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <SEOHead />
+      <PrettyThaiCopyBridge />
       <div className="min-h-screen flex flex-col bg-transparent text-gray-900 font-sans">
         <Header />
         <main className="flex-1">

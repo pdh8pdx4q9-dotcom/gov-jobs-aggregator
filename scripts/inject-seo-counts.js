@@ -25,7 +25,7 @@ let html = await readFile(indexHtmlPath, 'utf8')
 
 html = html.replace(
   /<title>[\s\S]*?<\/title>/i,
-  `<title>หางานราชการ.com | รวมงานราชการไทย · ${subLabel}</title>`,
+  `<title>www.หางานราชการ.com | รวมงานราชการไทย · ${subLabel}</title>`,
 )
 
 html = html.replace(
@@ -35,7 +35,7 @@ html = html.replace(
 
 html = html.replace(
   /(<meta\s+property="og:title"\s+content=")[^"]*(")/i,
-  `$1หางานราชการ.com | รวมงานราชการไทย · ${subLabel}$2`,
+  `$1www.หางานราชการ.com | รวมงานราชการไทย · ${subLabel}$2`,
 )
 
 html = html.replace(
@@ -45,7 +45,7 @@ html = html.replace(
 
 html = html.replace(
   /(<meta\s+name="twitter:title"\s+content=")[^"]*(")/i,
-  `$1หางานราชการ.com | รวมงานราชการไทย · ${subLabel}$2`,
+  `$1www.หางานราชการ.com | รวมงานราชการไทย · ${subLabel}$2`,
 )
 
 html = html.replace(

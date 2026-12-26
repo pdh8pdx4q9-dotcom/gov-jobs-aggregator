@@ -11,8 +11,9 @@ const {
   signJwt,
 } = require('./adminAuth')
 const { mapDbAd, validateAdPayload } = require('./adminAds')
-const { resolveCuratedAgencyLogo } = require('./agencyLogos')
+const { inferJobCategory, resolveCuratedAgencyLogo } = require('./agencyLogos')
 const { createDailyMorningScheduler } = require('./scheduler')
+const { loadLastWeeklyAuditReport } = require('./weeklyLinkAuditor')
 const { ensureMasterSourcesSchemaAndIndexes } = require('./masterSources')
 const { isOfficialThaiSourceUrl } = require('./govJobIntelligence')
 const {
@@ -58,9 +59,11 @@ function cleanTextValue(value) {
 function serializeJob(row) {
   const withUrl = withCanonicalApplyUrl(row)
   const isArchived = Boolean(row.is_archived)
+  const effectiveCategory = inferJobCategory(withUrl)
   return {
     ...withUrl,
     id: isArchived ? `arch-${row.original_job_id || row.archive_id || row.id}` : withUrl.id,
+    category: effectiveCategory,
     title: cleanTextValue(withUrl.title),
     department: cleanTextValue(withUrl.department),
     ministry: cleanTextValue(withUrl.ministry),
@@ -195,9 +198,19 @@ app.get('/api/jobs', async (req, res) => {
     ])
 
     const stats = statsResult.rows[0]
+    let extraArchivedForSparseCategory = archivedRows
+    if (!shouldSearchArchive && category && category !== 'all' && jobsResult.rows.length < 12) {
+      extraArchivedForSparseCategory = await searchTempArchivedJobs(archivePool, {
+        q,
+        category,
+        region,
+        limit: 14 - jobsResult.rows.length,
+      }).catch(() => [])
+    }
+
     const combinedJobs = [
       ...jobsResult.rows.map(serializeJob),
-      ...archivedRows.map(serializeJob),
+      ...extraArchivedForSparseCategory.map(serializeJob),
     ]
 
     res.json({
@@ -392,6 +405,8 @@ app.get('/api/dashboard/report', async (req, res) => {
       recentJobs = fallbackRecent.rows
     }
 
+    const linkAudit = await loadLastWeeklyAuditReport().catch(() => null)
+
     res.json({
       generatedAt: new Date().toISOString(),
       kpi: {
@@ -406,6 +421,7 @@ app.get('/api/dashboard/report', async (req, res) => {
       masterSourcesStats: masterSourcesStatsRes.rows[0],
       masterSources: masterSourcesListRes.rows,
       scheduler: schedulerStatus,
+      linkAudit,
       visitorAnalytics,
     })
   } catch (err) {
@@ -502,13 +518,33 @@ function requireAdminOrLocalDev(req, res, next) {
   return requireAdminAuth(req, res, next)
 }
 
-// POST /api/admin/scheduler/run — trigger immediate official gov job update + >3m archive
+// POST /api/admin/scheduler/run — trigger immediate official gov job update + >1y archive
 app.post('/api/admin/scheduler/run', requireAdminOrLocalDev, async (req, res) => {
   try {
     const summary = await dailyScheduler.runNow('admin_dashboard')
     res.json(summary)
   } catch (err) {
     res.status(500).json({ error: err.message || 'Ingest failed' })
+  }
+})
+
+// GET /api/scheduler/link-audit — latest weekly anti-gambling & expired-domain link audit report
+app.get('/api/scheduler/link-audit', async (req, res) => {
+  try {
+    const report = await loadLastWeeklyAuditReport()
+    res.json(report || { auditedAt: null, schedulePolicy: 'weekly (ทุก 7 วัน)' })
+  } catch {
+    res.status(500).json({ error: 'Failed to read link audit report' })
+  }
+})
+
+// POST /api/admin/scheduler/link-audit — force immediate anti-gambling & expired-domain scan + auto-replace
+app.post('/api/admin/scheduler/link-audit', requireAdminOrLocalDev, async (req, res) => {
+  try {
+    const report = await dailyScheduler.runLinkAuditNow('admin_dashboard_manual')
+    res.json(report)
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Link audit failed' })
   }
 })
 

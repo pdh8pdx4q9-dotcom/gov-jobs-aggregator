@@ -1,0 +1,12 @@
+{
+  "auditedAt": "2026-12-26T12:36:03.381Z",
+  "nextAuditAt": "2027-01-02T12:36:03.381Z",
+  "schedulePolicy": "weekly (ทุก 7 วัน)",
+  "trigger": "initial_weekly_audit",
+  "distinctOriginsChecked": 129,
+  "unhealthyOriginsFound": 0,
+  "newlyBlockedDomains": [],
+  "jobsAutoReplacedCount": 0,
+  "masterSourcesUpdatedCount": 0,
+  "replacements": []
+}

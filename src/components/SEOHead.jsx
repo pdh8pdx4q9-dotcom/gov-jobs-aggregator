@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { buildSeoMeta, buildStructuredData, toAsciiCanonicalUrl, toCanonicalUrl } from '../utils/seo'
 
-const SITE_NAME = 'หางานราชการ.com'
+const SITE_NAME = 'www.หางานราชการ.com'
 
 export default function SEOHead({
   job = null,
@@ -36,6 +36,13 @@ export default function SEOHead({
     setMeta('og:url', asciiUrl, 'property')
     if (meta.image) {
       setMeta('og:image', meta.image, 'property')
+      setMeta('og:image:secure_url', meta.image, 'property')
+      if (meta.image.endsWith('.png')) {
+        setMeta('og:image:type', 'image/png', 'property')
+        setMeta('og:image:width', '1200', 'property')
+        setMeta('og:image:height', '630', 'property')
+      }
+      setMeta('og:image:alt', `${SITE_NAME} ศูนย์รวมประกาศงานราชการ รัฐวิสาหกิจ ท้องถิ่น และผลสอบ`, 'property')
     }
 
     // Twitter Card

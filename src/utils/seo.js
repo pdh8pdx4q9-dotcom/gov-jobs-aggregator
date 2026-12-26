@@ -1,6 +1,6 @@
 export const SITE_URL = import.meta.env?.VITE_SITE_URL || 'https://หางานราชการ.com/'
 export const ASCII_SITE_URL = 'https://xn--12clj3d7bc4c0cbcc.com/'
-export const DEFAULT_OG_IMAGE = `${ASCII_SITE_URL}og-cover.svg`
+export const DEFAULT_OG_IMAGE = `${ASCII_SITE_URL}og-cover-2569.png`
 
 const DEFAULT_DESCRIPTION =
   'หางานราชการ งานราชการล่าสุด สอบราชการ พนักงานราชการ ลูกจ้างชั่วคราว รัฐวิสาหกิจ ท้องถิ่น อบต. เทศบาล สอบ ก.พ. และสอบตำรวจ รวบรวมประกาศรับสมัครจากเว็บไซต์หน่วยงานภาครัฐโดยตรง อัปเดตทุกเช้า 07:00 น.'
@@ -38,7 +38,7 @@ export const SEO_FAQS = [
 
 const ROUTE_META = {
   '/': {
-    title: 'หางานราชการ.com | รวมงานราชการไทย งานราชการล่าสุด สอบราชการทั่วประเทศ',
+    title: 'www.หางานราชการ.com | รวมงานราชการไทย งานราชการล่าสุด สอบราชการทั่วประเทศ',
     description: DEFAULT_DESCRIPTION,
     keywords: DEFAULT_KEYWORDS,
   },
@@ -123,7 +123,7 @@ export function buildSeoMeta(pathname = '/', job = null, article = null, options
     const countLabel = `${yearly2569Count.toLocaleString('th-TH')} ตำแหน่งที่เปิดรับทั้งปี 2569`
     return {
       ...base,
-      title: `หางานราชการ.com | รวมงานราชการไทย · ${countLabel}`,
+      title: `www.หางานราชการ.com | รวมงานราชการไทย · ${countLabel}`,
       description: `${countLabel} · ${DEFAULT_DESCRIPTION}`,
       keywords: `${countLabel}, ${base.keywords || DEFAULT_KEYWORDS}`,
       canonicalPath: pathname,

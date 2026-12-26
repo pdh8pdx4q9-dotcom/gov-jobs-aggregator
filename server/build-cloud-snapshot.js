@@ -6,6 +6,10 @@ const { getSourceParser, discoverSource } = require('./govJobIntelligence')
 const { loadMasterCsvRecords } = require('./masterSources')
 const { ensureMonthlyArticleGenerated } = require('./monthlyArticleAgent')
 const { syncDailyJobFairs } = require('./jobFairScraper')
+const {
+  loadLastWeeklyAuditReport,
+  runWeeklyLinkAuditAndReplace,
+} = require('./weeklyLinkAuditor')
 
 const PUBLIC_DATA_DIR = path.resolve(__dirname, '..', 'public', 'data')
 
@@ -291,6 +295,15 @@ async function buildCloudSnapshots() {
   archivedJobs.length = 0
   archivedJobs.push(...purgedFilteredArchive)
 
+  // Weekly Anti-Gambling & Expired-Domain Link Auditor + Auto-Replacement (runs once every 7 days)
+  const weeklyAuditResult = await runWeeklyLinkAuditAndReplace({
+    snapshotJobs: activeJobs,
+    masterSources: masterRecords,
+    force: false,
+    trigger: 'cloud_snapshot_weekly',
+  }).catch(() => null)
+  const latestLinkAudit = (weeklyAuditResult && !weeklyAuditResult.skipped ? weeklyAuditResult : await loadLastWeeklyAuditReport()) || null
+
   const openJobsCount = activeJobs.filter((j) => isOpenJob(j.deadline, now)).length
   const yearly2569Count =
     [...activeJobs, ...archivedJobs].filter(isYear2569Job).length || activeJobs.length
@@ -369,6 +382,7 @@ async function buildCloudSnapshots() {
     bySource: [...bySourceMap.values()].sort((a, b) => b.job_count - a.job_count),
     byCategory: [...byCategoryMap.values()].sort((a, b) => b.job_count - a.job_count),
     ingestRuns: runs,
+    linkAudit: latestLinkAudit,
     masterSourcesStats: {
       total_sources: masterRecords.length,
       verified_sources: masterRecords.filter((r) => r.verification_status === 'verified').length,

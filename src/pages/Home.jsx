@@ -11,6 +11,7 @@ import BrandLogo from '../components/BrandLogo'
 import JobFairPopup from '../components/JobFairPopup'
 import { getExamStage } from '../utils/examResults'
 import { SEO_FAQS } from '../utils/seo'
+import { copyPrettyThaiLink } from '../utils/shareLink'
 
 const SORT_OPTIONS = [
   { id: 'deadline', label: 'หมดเขตใกล้สุด' },
@@ -40,6 +41,7 @@ export default function Home() {
   const [sort, setSort] = useState('deadline')
   const [showClosed, setShowClosed] = useState(false)
   const [includeArchived, setIncludeArchived] = useState(false)
+  const [copiedShare, setCopiedShare] = useState(false)
   const [pageSize, setPageSize] = useState(20)
   const [page, setPage] = useState(1)
 
@@ -107,19 +109,80 @@ export default function Home() {
     return openSources
   }, [apiJobs])
 
-  const baseFiltered = useMemo(() => {
-    if (showClosedOrArchived) return apiJobs
-    return apiJobs.filter((j) => {
-      if (j.is_archived) return false
+  const { baseFiltered, includesRecentClosedFallback } = useMemo(() => {
+    if (showClosedOrArchived) {
+      return { baseFiltered: apiJobs, includesRecentClosedFallback: false }
+    }
+
+    const activeNonArchived = apiJobs.filter((j) => !j.is_archived)
+    const archivedSupplementalPool = category !== 'all' ? apiJobs.filter((j) => j.is_archived) : []
+    const primaryOpenOrExam = []
+    const closedPoolByCategory = new Map()
+
+    for (const j of activeNonArchived) {
       const stage = getExamStage(j)
       const isExamNotice = stage === 'result_announced' || stage === 'shortlist_announced'
-      if (getStatus(j.deadline) !== 'closed' && !isExamNotice) return true
-      // Fallback: if this source currently has no open recruitment, show its exam result / shortlist announcements instead
+      const isOpen = getStatus(j.deadline) !== 'closed' && !isExamNotice
       const sourceKey = String(j.source || j.department || '')
-      if (isExamNotice && !sourcesWithOpenRecruitment.has(sourceKey)) return true
-      return false
-    })
-  }, [apiJobs, showClosedOrArchived, sourcesWithOpenRecruitment])
+
+      if (
+        isOpen ||
+        (isExamNotice && (category !== 'all' || !sourcesWithOpenRecruitment.has(sourceKey)))
+      ) {
+        primaryOpenOrExam.push(j)
+      } else {
+        const catKey = j.category || 'central'
+        if (!closedPoolByCategory.has(catKey)) closedPoolByCategory.set(catKey, [])
+        closedPoolByCategory.get(catKey).push(j)
+      }
+    }
+    for (const archJob of archivedSupplementalPool) {
+      const catKey = archJob.category || category
+      if (!closedPoolByCategory.has(catKey)) closedPoolByCategory.set(catKey, [])
+      closedPoolByCategory.get(catKey).push(archJob)
+    }
+
+    // When a specific category is clicked, place currently-open recruitment ahead of exam notices
+    if (category !== 'all') {
+      primaryOpenOrExam.sort((a, b) => {
+        const aExam = ['result_announced', 'shortlist_announced'].includes(getExamStage(a)) ? 1 : 0
+        const bExam = ['result_announced', 'shortlist_announced'].includes(getExamStage(b)) ? 1 : 0
+        return aExam - bExam
+      })
+    }
+
+    // Point #3: When a category (such as local ท้องถิ่น or soe รัฐวิสาหกิจ) has few currently-open jobs,
+    // automatically supplement it with recent closed announcements from that category so the page never looks sparse!
+    const MIN_PER_CATEGORY = category === 'all' ? 12 : 24
+    const openCountByCategory = new Map()
+    for (const j of primaryOpenOrExam) {
+      const catKey = j.category || 'central'
+      openCountByCategory.set(catKey, (openCountByCategory.get(catKey) || 0) + 1)
+    }
+
+    const targetCategories =
+      category === 'all'
+        ? ['local', 'soe', 'edu', 'hospital', 'police', 'judge', 'central']
+        : [category]
+
+    const supplementalClosed = []
+    for (const catKey of targetCategories) {
+      const currentCount = openCountByCategory.get(catKey) || 0
+      if (currentCount >= MIN_PER_CATEGORY) continue
+      const candidates = (closedPoolByCategory.get(catKey) || []).slice().sort((a, b) => {
+        const da = String(a.deadline || a.posted || '')
+        const db = String(b.deadline || b.posted || '')
+        return db.localeCompare(da)
+      })
+      const needed = MIN_PER_CATEGORY - currentCount
+      supplementalClosed.push(...candidates.slice(0, needed))
+    }
+
+    return {
+      baseFiltered: [...primaryOpenOrExam, ...supplementalClosed],
+      includesRecentClosedFallback: category !== 'all' && supplementalClosed.length > 0,
+    }
+  }, [apiJobs, showClosedOrArchived, sourcesWithOpenRecruitment, category])
 
   const yearly2569Count = Number(stats.yearly2569Jobs || stats.totalJobs || 0)
 
@@ -241,6 +304,24 @@ export default function Home() {
           <span className="flex items-center gap-1 bg-white/15 text-white text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-white/20">
             📅 อัปเดตล่าสุด {latestUpdateLabel}
           </span>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await copyPrettyThaiLink('/', window.location.search)
+              if (res.ok) {
+                setCopiedShare(true)
+                setTimeout(() => setCopiedShare(false), 2500)
+              }
+            }}
+            className={`flex items-center gap-1 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border transition-all cursor-pointer font-semibold ${
+              copiedShare
+                ? 'bg-amber-300 text-slate-950 border-amber-100'
+                : 'bg-white/15 text-amber-200 border-amber-300/35 hover:bg-white/25'
+            }`}
+          >
+            {copiedShare ? '✓ คัดลอก www.หางานราชการ.com แล้ว!' : '🔗 คัดลอกลิงก์ www.หางานราชการ.com'}
+          </button>
         </div>
 
         {/* Small subtle trust caption inside banner (#4) */}
@@ -326,7 +407,7 @@ export default function Home() {
             type="button"
             onClick={() => {
               setCategory(cat.id)
-              if (cat.id !== 'all' && onlyToday) setOnlyToday(false)
+              if (onlyToday) setOnlyToday(false)
             }}
             className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
               category === cat.id
@@ -409,6 +490,13 @@ export default function Home() {
 
       {/* Dedicated Today's Newly Added Jobs Section Header when ✨ วันนี้อัปเดตใหม่ is clicked (#1) */}
       <div id="today-jobs-section" ref={jobListRef} />
+      {includesRecentClosedFallback && !onlyToday && (
+        <div className="mb-3.5 rounded-xl border border-blue-200 bg-blue-50/75 px-3.5 py-2.5 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            📋 หมวดนี้แสดงทั้ง <strong>ตำแหน่งที่กำลังเปิดรับสมัคร</strong>, <strong>ประกาศผลสอบ</strong> และ <strong>ประกาศรอบล่าสุดที่เพิ่งปิดรับ</strong> ร่วมกัน เพื่อดูแนวทางตำแหน่งและเตรียมสอบรอบถัดไปได้ครบถ้วน
+          </span>
+        </div>
+      )}
       {onlyToday && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>

@@ -32,6 +32,7 @@ export default function AdminDashboard() {
   const [localAnalytics, setLocalAnalytics] = useState(() => buildLocalVisitorAnalyticsReport())
   const [loading, setLoading] = useState(true)
   const [runningUpdate, setRunningUpdate] = useState(false)
+  const [runningLinkAudit, setRunningLinkAudit] = useState(false)
   const [actionMsg, setActionMsg] = useState('')
   const [offlineFallback, setOfflineFallback] = useState(false)
 
@@ -86,6 +87,34 @@ export default function AdminDashboard() {
       setActionMsg(`แจ้งเตือน: ${err.message}`)
     } finally {
       setRunningUpdate(false)
+    }
+  }
+
+  async function handleTriggerLinkAudit() {
+    setRunningLinkAudit(true)
+    setActionMsg('')
+    try {
+      const token = getAdminToken()
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) {
+        headers.Authorization = `Bearer ${token}`
+      } else {
+        headers['x-local-admin'] = '1'
+      }
+      const res = await fetch(`${API_BASE}/api/admin/scheduler/link-audit`, {
+        method: 'POST',
+        headers,
+      })
+      if (!res.ok) throw new Error('ไม่สามารถสั่งสแกนตรวจสอบลิงก์ได้')
+      const audit = await res.json()
+      setActionMsg(
+        `สแกนลิงก์สำเร็จ: ตรวจ ${audit.distinctOriginsChecked || 0} โดเมน · พบลิงก์หมดอายุ/พนัน ${audit.unhealthyOriginsFound || 0} โดเมน · แทนที่ด้วยลิงก์ทางการอัตโนมัติ ${audit.jobsAutoReplacedCount || 0} ตำแหน่ง`,
+      )
+      await loadReport(days)
+    } catch (err) {
+      setActionMsg(`แจ้งเตือน: ${err.message}`)
+    } finally {
+      setRunningLinkAudit(false)
     }
   }
 
@@ -216,6 +245,35 @@ export default function AdminDashboard() {
             <p className="font-semibold text-thai-gold">🛡️ Official Gov Sources Only</p>
             <p>บล็อกเว็บคู่แข่ง 100% · ย้ายงานหมดเขต &gt; 1 ปีเข้า Temp DB อัตโนมัติ</p>
           </div>
+        </div>
+      </div>
+
+      {/* Weekly Anti-Gambling & Expired-Domain Auto-Replacement Scheduler Status */}
+      <div className="card mb-5 border-emerald-200 bg-gradient-to-r from-emerald-50/90 to-teal-50/60 p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-bold text-emerald-950">
+                🛡️ Scheduler ตรวจบล็อกเว็บพนัน &amp; โดเมนหมดอายุ + หาลิงก์ทางการทดแทนอัตโนมัติ
+              </p>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white">
+                รอบสัปดาห์ละ 1 ครั้ง (ทุก 7 วัน)
+              </span>
+            </div>
+            <p className="text-xs text-emerald-800 mt-1">
+              สแกนล่าสุด: {formatDateTime(report?.linkAudit?.auditedAt || scheduler?.lastLinkAudit?.auditedAt)} · ตรวจแล้ว {(report?.linkAudit?.distinctOriginsChecked ?? scheduler?.lastLinkAudit?.distinctOriginsChecked ?? 0).toLocaleString()} โดเมน · แทนที่ลิงก์อัตโนมัติ {(report?.linkAudit?.jobsAutoReplacedCount ?? scheduler?.lastLinkAudit?.jobsAutoReplacedCount ?? 0).toLocaleString()} รายการ
+            </p>
+          </div>
+          {API_BASE && (
+            <button
+              type="button"
+              onClick={handleTriggerLinkAudit}
+              disabled={runningLinkAudit}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              {runningLinkAudit ? '⏳ กำลังสแกนลิงก์...' : '🛡️ สแกนตรวจลิงก์ทันที'}
+            </button>
+          )}
         </div>
       </div>
 

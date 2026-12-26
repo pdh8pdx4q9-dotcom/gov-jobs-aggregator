@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { JOBS, getStatus } from '../data/jobs'
 import { getLiveApiBase, getStaticDataUrl } from '../utils/apiConfig'
+import { withEffectiveJobCategory } from '../utils/categoryClassifier'
 
 export function useJobs(
   { search = '', category = 'all', region = 'all', sort = 'deadline', includeArchived = false, enabled = true } = {}
@@ -43,10 +44,26 @@ export function useJobs(
       }
 
       const activeFiltered = filterList(snap.jobs, { search, category, region, sort })
+
+      // When user clicks a specific category (e.g. ท้องถิ่น or รัฐวิสาหกิจ) that has few active items,
+      // supplement with recent historical items from archived-jobs.json so the category never looks empty
+      if (!shouldSearchArchive && category !== 'all' && activeFiltered.length < 10) {
+        try {
+          const archResp = await fetch(getStaticDataUrl('archived-jobs.json'), { signal: AbortSignal.timeout(3000) })
+          if (archResp.ok) {
+            const archData = await archResp.json()
+            const archList = Array.isArray(archData?.jobs) ? archData.jobs : []
+            archivedMatches = filterList(archList, { search, category, region, sort }).slice(0, 12 - activeFiltered.length)
+          }
+        } catch {
+          archivedMatches = []
+        }
+      }
+
       return {
         jobs: [...activeFiltered, ...archivedMatches],
         stats: normalizeStats(snap.stats, snap.jobs),
-        archivedMatchCount: archivedMatches.length,
+        archivedMatchCount: shouldSearchArchive ? archivedMatches.length : 0,
       }
     }
 
@@ -66,7 +83,7 @@ export function useJobs(
             return r.json()
           })
           .then((data) => ({
-            jobs: data.jobs || [],
+            jobs: (data.jobs || []).map(withEffectiveJobCategory),
             stats: normalizeStats(data.stats),
             archivedMatchCount: Number(data.archivedMatchCount) || 0,
           }))
@@ -115,7 +132,7 @@ export function useJobs(
 }
 
 function filterList(sourceJobs, { search, category, region, sort }) {
-  let list = [...sourceJobs]
+  let list = sourceJobs.map(withEffectiveJobCategory)
   if (category !== 'all') list = list.filter(j => j.category === category)
   if (region !== 'all') list = list.filter(j => j.region === region || j.region === 'national')
   if (search.trim()) {
