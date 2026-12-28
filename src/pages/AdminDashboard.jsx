@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AdminNav from '../components/AdminNav'
 import AgencyLogo from '../components/AgencyLogo'
-import { CATEGORIES, JOBS } from '../data/jobs'
+import { CATEGORIES } from '../data/jobs'
 import { getAdminMode, getAdminToken, logoutAdmin } from '../services/ads'
 import {
   buildLocalVisitorAnalyticsReport,
@@ -33,26 +33,48 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [runningUpdate, setRunningUpdate] = useState(false)
   const [runningLinkAudit, setRunningLinkAudit] = useState(false)
+  const [publishingFb, setPublishingFb] = useState(false)
+  const [copiedFb, setCopiedFb] = useState(false)
   const [actionMsg, setActionMsg] = useState('')
-  const [offlineFallback, setOfflineFallback] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   const loadReport = useCallback(async (selectedDays = days) => {
     setLoading(true)
+    setLoadError('')
     setLocalAnalytics(buildLocalVisitorAnalyticsReport())
     try {
-      const url = API_BASE
-        ? `${API_BASE}/api/dashboard/report?days=${selectedDays}`
-        : getStaticDataUrl('cloud-report.json')
-      const res = await fetch(url, {
-        signal: AbortSignal.timeout(5000),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
+      let data = null
+      if (API_BASE) {
+        try {
+          const res = await fetch(`${API_BASE}/api/dashboard/report?days=${selectedDays}`, {
+            signal: AbortSignal.timeout(5000),
+          })
+          if (res.ok) data = await res.json()
+        } catch {
+          data = null
+        }
+      }
+      if (!data) {
+        const snapRes = await fetch(getStaticDataUrl('cloud-report.json'), {
+          signal: AbortSignal.timeout(5000),
+        })
+        if (!snapRes.ok) throw new Error(`HTTP ${snapRes.status}`)
+        data = await snapRes.json()
+      }
+      if (!data.facebookRecap) {
+        try {
+          const fbRes = await fetch(getStaticDataUrl('facebook-recap-latest.json'), {
+            signal: AbortSignal.timeout(3000),
+          })
+          if (fbRes.ok) data.facebookRecap = await fbRes.json()
+        } catch {
+          // optional snapshot
+        }
+      }
       setReport(data)
-      setOfflineFallback(false)
-    } catch {
-      setReport(buildOfflineReport())
-      setOfflineFallback(true)
+    } catch (err) {
+      setReport(buildEmptyRealReport())
+      setLoadError(`ไม่สามารถดึงข้อมูลรายงานจริงได้ (${err.message}) — ไม่แสดงตัวเลขจำลอง`)
     } finally {
       setLoading(false)
     }
@@ -115,6 +137,35 @@ export default function AdminDashboard() {
       setActionMsg(`แจ้งเตือน: ${err.message}`)
     } finally {
       setRunningLinkAudit(false)
+    }
+  }
+
+  async function handleTriggerFacebookPublish() {
+    if (!API_BASE) return
+    setPublishingFb(true)
+    setActionMsg('')
+    try {
+      const token = getAdminToken()
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = `Bearer ${token}`
+      else headers['x-local-admin'] = '1'
+
+      const res = await fetch(`${API_BASE}/api/admin/facebook/publish`, {
+        method: 'POST',
+        headers,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'ไม่สามารถโพสต์ลงเพจ Facebook ได้')
+      if (data?.publishResult?.ok) {
+        setActionMsg(`โพสต์สรุปงานลงเพจ Facebook สำเร็จแล้ว (Post ID: ${data.publishResult.facebookPostId || 'OK'})`)
+      } else {
+        setActionMsg(data?.publishResult?.reason || 'สร้างข้อความสรุปจากข้อมูลจริงแล้ว (รอตั้งค่า Token เพจ Facebook)')
+      }
+      await loadReport(days)
+    } catch (err) {
+      setActionMsg(`แจ้งเตือน: ${err.message}`)
+    } finally {
+      setPublishingFb(false)
     }
   }
 
@@ -188,7 +239,7 @@ export default function AdminDashboard() {
           <button
             type="button"
             onClick={handleTriggerUpdate}
-            disabled={runningUpdate || offlineFallback || !API_BASE}
+            disabled={runningUpdate || Boolean(loadError) || !API_BASE}
             className="btn-primary disabled:opacity-50"
             title={!API_BASE ? 'บน Cloud ระบบจะอัปเดตอัตโนมัติทุกเช้า 07:00 น. ผ่าน GitHub Actions' : ''}
           >
@@ -211,6 +262,12 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {loadError && (
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 font-medium">
+          ⚠️ {loadError}
+        </div>
+      )}
+
       {actionMsg && (
         <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 font-medium">
           ✅ {actionMsg}
@@ -230,7 +287,7 @@ export default function AdminDashboard() {
                   Auto-Scheduler รอบเช้า {scheduler.scheduleTime || '07:00'} น. ({scheduler.timeZone || 'Asia/Bangkok'})
                 </p>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">
-                  {offlineFallback ? 'Offline Demo' : scheduler.enabled ? '🟢 ทำงานอัตโนมัติ' : '🟢 Cloud Daily 07:00'}
+                  {loadError ? '⚠️ ขาดการเชื่อมต่อ' : scheduler.enabled ? '🟢 ทำงานอัตโนมัติ (ข้อมูลจริง)' : '🟢 Cloud Daily 07:00 (ข้อมูลจริง)'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[11px] bg-white/15 text-blue-100">
                   โหมดแอดมิน: {mode === 'api' ? 'JWT API' : 'Verified Admin Session'}
@@ -394,6 +451,7 @@ export default function AdminDashboard() {
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'added', label: `📋 ตำแหน่งงานที่เพิ่มล่าสุด (${filteredAddedJobs.length})` },
+            { id: 'facebook', label: '📘 โพสต์เพจ Facebook (Recap)' },
             { id: 'visitors', label: `👥 ผู้เข้าชม · อายุ · เพศ & รายละเอียดผู้ใช้ (${visitorOverview.total_unique_visitors ?? 0})` },
             { id: 'runs', label: '🔄 ประวัติการดึงข้อมูล & สถิติแหล่งที่มา' },
             { id: 'sources', label: `🗂️ ทะเบียนแหล่งข้อมูล Master Excel (${report?.masterSources?.length || 0})` },
@@ -433,6 +491,23 @@ export default function AdminDashboard() {
           <div className="text-4xl mb-3 animate-pulse">📊</div>
           <p>กำลังสร้างรายงานจากฐานข้อมูล...</p>
         </div>
+      ) : activeTab === 'facebook' ? (
+        <FacebookRecapPanel
+          recap={report?.facebookRecap}
+          hasApi={Boolean(API_BASE)}
+          publishing={publishingFb}
+          copied={copiedFb}
+          onCopy={async (text) => {
+            try {
+              await navigator.clipboard.writeText(text)
+              setCopiedFb(true)
+              setTimeout(() => setCopiedFb(false), 2400)
+            } catch {
+              // ignore clipboard restriction
+            }
+          }}
+          onPublish={handleTriggerFacebookPublish}
+        />
       ) : activeTab === 'visitors' ? (
         <VisitorAnalyticsPanel
           visitorReport={visitorReport}
@@ -950,22 +1025,117 @@ function formatDateTime(value) {
   })
 }
 
-function buildOfflineReport() {
+function FacebookRecapPanel({ recap, hasApi, publishing, copied, onCopy, onPublish }) {
+  const pubStatus = recap?.publishResult?.status
+  const isPublished = pubStatus === 'published'
+  const isAutoReady = Boolean(recap?.autoConnectConfigured)
+
+  return (
+    <div className="space-y-4">
+      <div className="card border-blue-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900">
+                📘 ระบบสรุปโพสต์เพจ Facebook &ldquo;หางานราชการ&rdquo; จาก Scheduler อัตโนมัติ
+              </h2>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                  isPublished
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : isAutoReady
+                      ? 'bg-blue-100 text-blue-800'
+                      : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {isPublished
+                  ? '✓ โพสต์ลงเพจอัตโนมัติแล้ววันนี้'
+                  : isAutoReady
+                    ? '🟢 เชื่อมต่อ 100% Auto พร้อมโพสต์'
+                    : '⚙️ รอใส่ Token เพจเพื่อยิงโพสต์อัตโนมัติ'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mt-1">
+              ดึงรายการจริงที่ Scheduler กวาดได้จากหน่วยงานราชการ รัฐวิสาหกิจ และท้องถิ่นทั้งหมด มาจัดรูปแบบพร้อมโพสต์ทุกเช้า 07:00 น.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {recap?.message && (
+              <button
+                type="button"
+                onClick={() => onCopy(recap.message)}
+                className="btn-secondary text-xs cursor-pointer"
+              >
+                {copied ? '✓ คัดลอกโพสต์แล้ว!' : '📋 คัดลอกข้อความโพสต์'}
+              </button>
+            )}
+            {hasApi && (
+              <button
+                type="button"
+                onClick={onPublish}
+                disabled={publishing}
+                className="px-4 py-2 rounded-lg bg-[#1877F2] hover:bg-[#0f62d4] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {publishing ? '⏳ กำลังโพสต์ลงเพจ...' : '🚀 โพสต์ลงเพจ Facebook ทันที'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {recap?.publishResult?.reason && !isPublished && (
+          <div className="rounded-xl bg-white/90 border border-blue-200 p-3 text-xs text-slate-700">
+            <p className="font-semibold text-thai-blue mb-1">ℹ️ สถานะการเชื่อมต่อ 100% Auto ผ่าน Meta Graph API (ฟรี ไม่มีค่าใช้จ่าย):</p>
+            <p>{recap.publishResult.reason}</p>
+            <p className="text-slate-500 mt-1">
+              วิธีเปิด Auto-Post 100%: ใส่ค่า <code className="bg-slate-100 px-1 rounded">FACEBOOK_PAGE_ID</code> และ <code className="bg-slate-100 px-1 rounded">FACEBOOK_PAGE_ACCESS_TOKEN</code> (Never-Expiring Page Token) ใน <code className="bg-slate-100 px-1 rounded">server/.env</code> และ GitHub Secrets
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 className="font-bold text-slate-900 text-sm">
+            📝 ตัวอย่างโพสต์ Recap ประจำวันที่ {recap?.thaiDate || 'วันนี้'} (สร้างจากข้อมูลจริงในระบบ)
+          </h3>
+          {recap && (
+            <span className="text-xs text-slate-500">
+              รวม {(recap.openJobsCount || 0).toLocaleString()} ประกาศเปิดรับ · {(recap.totalPositions || 0).toLocaleString()} อัตรา · {(recap.agencyCount || 0).toLocaleString()} หน่วยงาน
+            </span>
+          )}
+        </div>
+        {recap?.message ? (
+          <pre className="whitespace-pre-wrap font-sans text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-4 leading-relaxed">
+            {recap.message}
+          </pre>
+        ) : (
+          <p className="text-sm text-slate-500 py-8 text-center">
+            ยังไม่มีข้อความ Recap — กด &ldquo;อัปเดตงานราชการเดี๋ยวนี้&rdquo; เพื่อสร้างจากข้อมูล Scheduler ล่าสุด
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function buildEmptyRealReport() {
   return {
     kpi: {
-      active_total_jobs: JOBS.length,
-      open_jobs: JOBS.length,
+      active_total_jobs: 0,
+      open_jobs: 0,
       added_today: 0,
-      added_last_7_days: JOBS.length,
-      added_last_30_days: JOBS.length,
+      synced_today: 0,
+      added_last_7_days: 0,
+      added_last_30_days: 0,
       archived_temp_db_jobs: 0,
     },
-    recentAddedJobs: JOBS.slice(0, 20),
-    bySource: [{ source: 'ข้อมูลตัวอย่าง Offline', job_count: JOBS.length, total_positions: 1340 }],
+    recentAddedJobs: [],
+    bySource: [],
     byCategory: [],
     ingestRuns: [],
-    masterSourcesStats: { total_sources: 81, verified_sources: 7, scheduler_enabled_sources: 6 },
+    masterSourcesStats: { total_sources: 0, verified_sources: 0, scheduler_enabled_sources: 0 },
     masterSources: [],
     scheduler: { enabled: false, scheduleTime: '07:00', timeZone: 'Asia/Bangkok' },
+    facebookRecap: null,
   }
 }

@@ -1253,7 +1253,11 @@ function buildResponseSchema(sample) {
 async function fetchText(url, options = {}) {
   const response = await fetch(url, {
     redirect: 'manual',
-    headers: { accept: options.accept || '*/*' },
+    headers: {
+      accept: options.accept || '*/*',
+      'user-agent': 'Mozilla/5.0 HaNganRatchakanBot/1.0 (+https://xn--12clj3d7bc4c0cbcc.com)',
+    },
+    signal: AbortSignal.timeout(options.timeoutMs || 8000),
   })
   const text = await response.text()
   return {
@@ -1266,6 +1270,18 @@ async function fetchText(url, options = {}) {
 }
 
 async function discoverSource(source) {
+  const parser = getSourceParser(source)
+  // Fast path: when officialApi is already verified and configured, skip slow probing of 8 unused paths
+  if (source.officialApi) {
+    return {
+      source,
+      checks: [],
+      endpoint: source.officialApi,
+      priorityType: parser ? parser.priorityType : null,
+      hiddenEndpoints: [],
+    }
+  }
+
   const checks = []
   const base = source.baseUrl.replace(/\/$/, '')
   const candidatePaths = ['/api', '/api/v1', '/graphql', '/feed', '/rss', '/wp-json']
@@ -1291,8 +1307,7 @@ async function discoverSource(source) {
     hiddenEndpoints = []
   }
 
-  const parser = getSourceParser(source)
-  const endpoint = source.officialApi || hiddenEndpoints.find((url) => url.includes('/jobapi/')) || null
+  const endpoint = hiddenEndpoints.find((url) => url.includes('/jobapi/')) || null
   return {
     source,
     checks,
@@ -1450,6 +1465,47 @@ async function upsertJob(pool, job) {
   ]
 
   if (matched) {
+    // Guard against unique constraint collisions when another row already owns content_hash or (source, source_record_id)
+    const hashOwner = await pool.query(
+      `SELECT id FROM jobs WHERE content_hash = $1 AND id <> $2 LIMIT 1`,
+      [job.contentHash, matched.id],
+    )
+    const safeContentHash = hashOwner.rows.length ? matched.content_hash : job.contentHash
+    const recOwner = await pool.query(
+      `SELECT id FROM jobs WHERE source = $1 AND source_record_id = $2 AND id <> $3 LIMIT 1`,
+      [job.source, job.sourceRecordId, matched.id],
+    )
+    const safeValues = [...values]
+    safeValues[29] = safeContentHash
+    if (recOwner.rows.length) {
+      // Keep matched row's existing source/record key when another row owns the incoming pair
+      await pool.query(
+        `UPDATE jobs
+         SET title = $1, department = $2, ministry = $3, category = $4, region = $5, location = $6,
+             salary = $7, positions = $8, deadline = $9, posted = $10, requirements = $11,
+             education = $12, type = $13, url = $14, apply_url = $15, tags = $16,
+             hot = $17, organization = $18, province = $19, employment_type = $20,
+             qualification = $21, contact_information = $22, official_url = $23,
+             pdf_attachments = $24, source_rank = $25, source_reliability = $26,
+             source_endpoint = $27, content_hash = $28,
+             raw_payload = $29, logo_url = COALESCE($30, logo_url), downloaded_files = $31,
+             updated_at = NOW()
+         WHERE id = $32`,
+        [
+          job.title, job.department, job.ministry, job.category, job.region, job.location,
+          job.salary, job.positions, job.deadline, job.posted, job.requirements,
+          job.education, job.type, job.url, job.applyUrl, job.tags,
+          job.hot, job.organization, job.province, job.employmentType,
+          job.qualification, job.contactInformation, job.officialUrl,
+          job.pdfAttachments, job.sourceRank, job.sourceReliability,
+          job.sourceEndpoint, safeContentHash,
+          job.rawPayload, job.logoUrl || null, job.downloadedFiles || [],
+          matched.id,
+        ],
+      )
+      return { action: 'updated', id: matched.id }
+    }
+
     await pool.query(
       `UPDATE jobs
        SET title = $1, department = $2, ministry = $3, category = $4, region = $5, location = $6,
@@ -1462,27 +1518,38 @@ async function upsertJob(pool, job) {
            raw_payload = $31, logo_url = COALESCE($32, logo_url), downloaded_files = $33,
            updated_at = NOW()
        WHERE id = $34`,
-      [...values, matched.id],
+      [...safeValues, matched.id],
     )
     return { action: 'updated', id: matched.id }
   }
 
-  const inserted = await pool.query(
-    `INSERT INTO jobs
-      (title, department, ministry, category, region, location, salary, positions, deadline, posted,
-       requirements, education, type, source, url, apply_url, tags, hot, organization, province,
-       employment_type, qualification, contact_information, official_url, pdf_attachments,
-       source_rank, source_reliability, source_endpoint, source_record_id, content_hash, raw_payload,
-       logo_url, downloaded_files)
-     VALUES
-      ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-       $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-       $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31,
-       $32, $33)
-     RETURNING id`,
-    values,
-  )
-  return { action: 'inserted', id: inserted.rows[0].id }
+  try {
+    const inserted = await pool.query(
+      `INSERT INTO jobs
+        (title, department, ministry, category, region, location, salary, positions, deadline, posted,
+         requirements, education, type, source, url, apply_url, tags, hot, organization, province,
+         employment_type, qualification, contact_information, official_url, pdf_attachments,
+         source_rank, source_reliability, source_endpoint, source_record_id, content_hash, raw_payload,
+         logo_url, downloaded_files)
+       VALUES
+        ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+         $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+         $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31,
+         $32, $33)
+       RETURNING id`,
+      values,
+    )
+    return { action: 'inserted', id: inserted.rows[0].id }
+  } catch (err) {
+    if (err && err.code === '23505') {
+      const existing = await pool.query(
+        `SELECT id FROM jobs WHERE content_hash = $1 OR (source = $2 AND source_record_id = $3) LIMIT 1`,
+        [job.contentHash, job.source, job.sourceRecordId],
+      )
+      return { action: 'updated', id: existing.rows[0]?.id || null }
+    }
+    throw err
+  }
 }
 
 async function saveDownloadedSourceSnapshot({
@@ -1542,7 +1609,13 @@ async function ingestSource({
   let responseText = ''
   let payload
   try {
-    response = await fetch(discovery.endpoint, { headers: { accept: parser.accept } })
+    response = await fetch(discovery.endpoint, {
+      headers: {
+        accept: parser.accept,
+        'user-agent': 'Mozilla/5.0 HaNganRatchakanBot/1.0 (+https://xn--12clj3d7bc4c0cbcc.com)',
+      },
+      signal: AbortSignal.timeout(20000),
+    })
     responseText = await response.text()
     if (!response.ok) throw new Error(`API request failed ${response.status} for ${discovery.endpoint}`)
     payload = parser.responseType === 'json' ? JSON.parse(responseText) : responseText

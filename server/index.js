@@ -14,6 +14,10 @@ const { mapDbAd, validateAdPayload } = require('./adminAds')
 const { inferJobCategory, resolveCuratedAgencyLogo } = require('./agencyLogos')
 const { createDailyMorningScheduler } = require('./scheduler')
 const { loadLastWeeklyAuditReport } = require('./weeklyLinkAuditor')
+const {
+  generateAndMaybePublishFacebookRecap,
+  loadLatestFacebookRecapState,
+} = require('./facebookPagePublisher')
 const { ensureMasterSourcesSchemaAndIndexes } = require('./masterSources')
 const { isOfficialThaiSourceUrl } = require('./govJobIntelligence')
 const {
@@ -405,7 +409,10 @@ app.get('/api/dashboard/report', async (req, res) => {
       recentJobs = fallbackRecent.rows
     }
 
-    const linkAudit = await loadLastWeeklyAuditReport().catch(() => null)
+    const [linkAudit, facebookRecapState] = await Promise.all([
+      loadLastWeeklyAuditReport().catch(() => null),
+      loadLatestFacebookRecapState().catch(() => null),
+    ])
 
     res.json({
       generatedAt: new Date().toISOString(),
@@ -422,6 +429,7 @@ app.get('/api/dashboard/report', async (req, res) => {
       masterSources: masterSourcesListRes.rows,
       scheduler: schedulerStatus,
       linkAudit,
+      facebookRecap: facebookRecapState?.latest || null,
       visitorAnalytics,
     })
   } catch (err) {
@@ -545,6 +553,39 @@ app.post('/api/admin/scheduler/link-audit', requireAdminOrLocalDev, async (req, 
     res.json(report)
   } catch (err) {
     res.status(500).json({ error: err.message || 'Link audit failed' })
+  }
+})
+
+// GET /api/admin/facebook/recap — view today's auto-generated Facebook Page recap post from real scheduler jobs
+app.get('/api/admin/facebook/recap', requireAdminOrLocalDev, async (req, res) => {
+  try {
+    let state = await loadLatestFacebookRecapState()
+    if (!state.latest) {
+      const { rows } = await pool.query(
+        `SELECT id, title, department, category, positions, deadline, posted, created_at FROM jobs WHERE deadline IS NULL OR deadline >= CURRENT_DATE ORDER BY positions DESC NULLS LAST, id DESC LIMIT 450`,
+      )
+      await generateAndMaybePublishFacebookRecap({ jobs: rows, autoPublish: false })
+      state = await loadLatestFacebookRecapState()
+    }
+    res.json(state)
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to load Facebook recap' })
+  }
+})
+
+// POST /api/admin/facebook/publish — regenerate from real DB jobs and publish 100% auto to Facebook Page
+app.post('/api/admin/facebook/publish', requireAdminOrLocalDev, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, title, department, category, positions, deadline, posted, created_at FROM jobs WHERE deadline IS NULL OR deadline >= CURRENT_DATE ORDER BY positions DESC NULLS LAST, id DESC LIMIT 450`,
+    )
+    const result = await generateAndMaybePublishFacebookRecap({
+      jobs: rows,
+      forcePublish: true,
+    })
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to publish Facebook recap' })
   }
 })
 

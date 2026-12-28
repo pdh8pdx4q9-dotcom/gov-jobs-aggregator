@@ -6,6 +6,7 @@ const { getSourceParser, discoverSource } = require('./govJobIntelligence')
 const { loadMasterCsvRecords } = require('./masterSources')
 const { ensureMonthlyArticleGenerated } = require('./monthlyArticleAgent')
 const { syncDailyJobFairs } = require('./jobFairScraper')
+const { generateAndMaybePublishFacebookRecap } = require('./facebookPagePublisher')
 const {
   loadLastWeeklyAuditReport,
   runWeeklyLinkAuditAndReplace,
@@ -403,9 +404,12 @@ async function buildCloudSnapshots() {
   await fs.writeFile(path.join(PUBLIC_DATA_DIR, 'archived-jobs.json'), JSON.stringify(archivedPayload, null, 2), 'utf8')
   await fs.writeFile(path.join(PUBLIC_DATA_DIR, 'cloud-report.json'), JSON.stringify(cloudReport, null, 2), 'utf8')
 
-  // Generate 1 monthly AI career article (if current month not yet written) & scrape daily real Job Fairs
+  // Generate 1 monthly AI career article (if current month not yet written), scrape daily real Job Fairs, and build/auto-publish Facebook Page Recap
   const articleReport = await ensureMonthlyArticleGenerated({ activeJobs, now })
   const jobFairReport = await syncDailyJobFairs({ now })
+  const facebookRecap = await generateAndMaybePublishFacebookRecap({ jobs: activeJobs, now }).catch(() => null)
+  cloudReport.facebookRecap = facebookRecap
+  await fs.writeFile(path.join(PUBLIC_DATA_DIR, 'cloud-report.json'), JSON.stringify(cloudReport, null, 2), 'utf8')
 
   console.log(
     JSON.stringify(

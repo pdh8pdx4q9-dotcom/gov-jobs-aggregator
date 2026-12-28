@@ -20,6 +20,7 @@ const {
 } = require('./archiveDb')
 const { ensureMonthlyArticleGenerated } = require('./monthlyArticleAgent')
 const { syncDailyJobFairs } = require('./jobFairScraper')
+const { generateAndMaybePublishFacebookRecap } = require('./facebookPagePublisher')
 const {
   loadLastWeeklyAuditReport,
   runWeeklyLinkAuditAndReplace,
@@ -310,10 +311,13 @@ async function executeMorningUpdate({
 
     // 9. Monthly AI Career Article Writer (1 new article/month) & Daily Real Job Fair Scraper
     const { rows: activeSampleRows } = await pool
-      .query(`SELECT title, department, positions, deadline FROM jobs WHERE deadline IS NULL OR deadline >= CURRENT_DATE ORDER BY positions DESC NULLS LAST LIMIT 60`)
+      .query(`SELECT id, title, department, category, positions, deadline, posted, created_at FROM jobs WHERE deadline IS NULL OR deadline >= CURRENT_DATE ORDER BY positions DESC NULLS LAST, id DESC LIMIT 450`)
       .catch(() => ({ rows: [] }))
     const articleReport = await ensureMonthlyArticleGenerated({ activeJobs: activeSampleRows })
     const jobFairReport = await syncDailyJobFairs()
+    const facebookRecapReport = await generateAndMaybePublishFacebookRecap({
+      jobs: activeSampleRows,
+    }).catch((err) => ({ publishResult: { status: 'failed', reason: err.message } }))
 
     const totals = ingestSummary.results.reduce(
       (acc, item) => ({
@@ -335,6 +339,7 @@ async function executeMorningUpdate({
       ...archiveReport,
       ...annualPurgeReport,
       weeklyLinkAudit,
+      facebookRecap: facebookRecapReport?.publishResult || null,
       monthlyArticle: articleReport,
       activeJobFair: jobFairReport?.activePopupFair?.title || null,
       probedPendingSources: discoveryProbe.probed,

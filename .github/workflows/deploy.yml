@@ -35,6 +35,9 @@ jobs:
 
       - name: Crawl official Thai government job sources & download agency logos
         run: node server/build-cloud-snapshot.js
+        env:
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
 
       - name: Persist newly authored monthly AI article to repository
         run: |
