@@ -13,7 +13,6 @@ import {
 import { cleanField } from '../utils/formatField'
 import { getApplyUrl } from '../utils/jobLinks'
 import { buildJobDetailInsights } from '../utils/jobRecap'
-import { copyPrettyThaiLink } from '../utils/shareLink'
 import {
   getExamStage,
   getExamStageMeta,
@@ -33,7 +32,6 @@ export default function JobDetail() {
   const { isWatching, toggleWatch } = useExamWatchlist()
   const [pdfFullscreen, setPdfFullscreen] = useState(false)
   const [pdfReloadKey, setPdfReloadKey] = useState(0)
-  const [copiedJobUrl, setCopiedJobUrl] = useState(false)
   const { job, loading, error, fromApi } = useJob(id)
   const insights = useMemo(() => buildJobDetailInsights(job), [job])
 
@@ -411,20 +409,6 @@ export default function JobDetail() {
               📄 ยังไม่มีลิงก์สมัครโดยตรง
             </span>
           )}
-          <button
-            type="button"
-            onClick={async () => {
-              const res = await copyPrettyThaiLink(`/job/${job.id}`)
-              if (res.ok) {
-                setCopiedJobUrl(true)
-                setTimeout(() => setCopiedJobUrl(false), 2400)
-              }
-            }}
-            className="btn-secondary"
-            title="คัดลอกลิงก์ภาษาไทย www.หางานราชการ.com สำหรับส่งต่อในกลุ่ม"
-          >
-            {copiedJobUrl ? '✓ คัดลอกลิงก์แล้ว' : '🔗 แชร์'}
-          </button>
           <button
             onClick={() => toggle(job.id)}
             className="btn-secondary"

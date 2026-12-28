@@ -158,4 +158,27 @@ describe('JobCard', () => {
     expect(container.textContent).not.toContain('null')
     expect(container.textContent).not.toContain('undefined')
   })
+
+  it('fills inferred details for SOE jobs with missing fields and keeps exam-result badge out of title flow', () => {
+    renderCard({
+      job: {
+        ...mockJob,
+        title: 'การไฟฟ้านครหลวง — รับสมัครสอบคัดเลือกเพื่อบรรจุเป็นพนักงานวิศวกรไฟฟ้า',
+        department: 'การไฟฟ้านครหลวง',
+        category: 'soe',
+        location: '',
+        salary: '',
+        positions: 1,
+        education: '',
+        exam_stage: 'result_announced',
+      },
+    })
+
+    const badge = screen.getByText('🏆 ประกาศผลสอบแล้ว')
+    expect(badge.className).not.toContain('absolute')
+    expect(badge.parentElement.className).not.toContain('absolute')
+    expect(screen.getByText('กรุงเทพฯ และปริมณฑล')).toBeInTheDocument()
+    expect(screen.getByText('ตามโครงสร้างรัฐวิสาหกิจ')).toBeInTheDocument()
+    expect(screen.getByText('ปริญญาตรี')).toBeInTheDocument()
+  })
 })

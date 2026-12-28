@@ -11,7 +11,6 @@ import BrandLogo from '../components/BrandLogo'
 import JobFairPopup from '../components/JobFairPopup'
 import { getExamStage } from '../utils/examResults'
 import { SEO_FAQS } from '../utils/seo'
-import { copyPrettyThaiLink } from '../utils/shareLink'
 
 const SORT_OPTIONS = [
   { id: 'deadline', label: 'หมดเขตใกล้สุด' },
@@ -42,7 +41,6 @@ export default function Home() {
   const [showClosed, setShowClosed] = useState(false)
   const [onlyClosedMode, setOnlyClosedMode] = useState(false)
   const [includeArchived, setIncludeArchived] = useState(false)
-  const [copiedShare, setCopiedShare] = useState(false)
   const [pageSize, setPageSize] = useState(20)
   const [page, setPage] = useState(1)
 
@@ -193,15 +191,18 @@ export default function Home() {
       })
     }
 
-    // Supplement recent closed announcements ONLY when a selected category has few open/exam items (< 6)
+    // Supplement recent recruitment announcements when a selected category (e.g. รัฐวิสาหกิจ or ท้องถิ่น) has fewer than 12 currently-open items
+    const openOnlyCount = primaryOpenOrExam.filter(
+      (j) => !['result_announced', 'shortlist_announced'].includes(getExamStage(j)),
+    ).length
     const supplementalClosed = []
-    if (category !== 'all' && primaryOpenOrExam.length < 6) {
+    if (category !== 'all' && openOnlyCount < 12) {
       const candidates = (closedPoolByCategory.get(category) || []).slice().sort((a, b) => {
         const da = String(a.deadline || a.posted || '')
         const db = String(b.deadline || b.posted || '')
         return db.localeCompare(da)
       })
-      supplementalClosed.push(...candidates.slice(0, 12 - primaryOpenOrExam.length))
+      supplementalClosed.push(...candidates.slice(0, 20))
     }
 
     return {
@@ -331,24 +332,6 @@ export default function Home() {
           <span className="flex items-center gap-1 bg-white/15 text-white text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border border-white/20">
             📅 อัปเดตล่าสุด {latestUpdateLabel}
           </span>
-
-          <button
-            type="button"
-            onClick={async () => {
-              const res = await copyPrettyThaiLink('/', window.location.search)
-              if (res.ok) {
-                setCopiedShare(true)
-                setTimeout(() => setCopiedShare(false), 2500)
-              }
-            }}
-            className={`flex items-center gap-1 text-[11px] sm:text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-sm border transition-all cursor-pointer font-semibold ${
-              copiedShare
-                ? 'bg-amber-300 text-slate-950 border-amber-100'
-                : 'bg-white/15 text-amber-200 border-amber-300/35 hover:bg-white/25'
-            }`}
-          >
-            {copiedShare ? '✓ คัดลอก www.หางานราชการ.com แล้ว!' : '🔗 คัดลอกลิงก์ www.หางานราชการ.com'}
-          </button>
         </div>
 
         {/* Small subtle trust caption inside banner (#4) */}
